@@ -1,6 +1,6 @@
 # apps
 
-Brian's phone web apps, one folder each, in a single repo.
+Run phone web apps and an iPhone camera app, one folder per app, from a single repo
 
 ## Live
 https://briangooding.github.io/apps/
