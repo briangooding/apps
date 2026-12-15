@@ -15,5 +15,6 @@ Each app keeps its own settings and saved data on the phone, because each folder
 | Plugin | Folder | Download |
 |---|---|---|
 | Infinite Bow - magnetic/acoustic string sustainer, VST3 for Windows | `infinite-bow/` | Actions tab > latest **Infinite Bow (Windows VST3)** run > `InfiniteBow-Windows` |
+| Wind Morph - physical-modeling wind instruments (dizi, duduk, xiao, flute, sax...) with smooth morphing, VST3 for Windows | `wind-morph/` | Actions tab > latest **Wind Morph** run > `WindMorph-Windows` |
 
-The plugin is built by its own workflow, which only runs when `infinite-bow/` changes, so the web apps aren't affected.
+Each plugin is built by its own workflow, which only runs when that plugin's folder changes, so the web apps aren't affected.
