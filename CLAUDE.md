@@ -1,18 +1,13 @@
 # apps
 
-## Rule: every new app gets its own repo
+## Rule: one repo, one folder per app
 
-When making a new app, plugin or tool, **create a new folder and name it first**, then make it its own
-repository. Do not add new apps as subfolders of this repo. `apps` is meant to be just a directory
-that holds repos, not a place where app code lives.
+This repo is the single home for everything built here. When making a new app, plugin or tool,
+**create a new folder and name it first** (for example `wind-morph/`), then build inside it. Do not
+create a new repository for it. The user works only through Claude, so fewer repos is simpler.
 
-Layout: each app's repo is cloned into its own folder inside this one (`apps/<name>/`), so everything
-lives under the `apps` directory. `.gitignore` here lists those folders (add `/<name>/` for each new
-one), so the `apps` repo never tracks their contents and each keeps its own git history. Don't use
-submodules; they would tie the repos together again.
+Each app is self-contained in its folder. Web apps are served by GitHub Pages from this repo. Plugins
+get their own workflow in `.github/workflows/<name>.yml`, limited with `paths:` to that folder so one
+app's build never runs for another.
 
-Why: a separate repo gives each app its own history, CI and releases, and keeps one app's builds from
-touching another's. (Wind Morph started as a folder here and had to be moved out.)
-
-Existing apps (`fixfirst-track/`, `infinite-bow/`, `index.html`) were built before this rule and stay
-put until the user asks to move them.
+After adding an app, add it to `README.md` (web apps in the first table, plugins under "Audio plugins").
