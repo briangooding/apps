@@ -9,7 +9,3 @@ Brian's phone web apps, one folder each, served by GitHub Pages at https://brian
 | FixFirst Track | `fixfirst-track/` | https://briangooding.github.io/apps/fixfirst-track/ |
 
 Each app keeps its own settings and saved data on the phone, because each folder installs as its own home-screen app.
-
-## Audio plugins
-
-Audio projects and plugins (Infinite Bow, Wind Morph and others) now live in https://github.com/briangooding/audio.
