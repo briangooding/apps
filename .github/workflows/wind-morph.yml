@@ -12,6 +12,14 @@ on:
 permissions:
   contents: read
 
+# Only the newest version is built and shipped, for Windows only. When a new
+# version is added, change these three lines (older versions stay in the
+# sources, so they can still be built by hand).
+env:
+  PLUGIN_TARGET: WindMorph2
+  PLUGIN_NAME: Wind Morph 2
+  ARTIFACT_NAME: WindMorph2-Windows
+
 jobs:
   build:
     name: Windows
@@ -30,18 +38,18 @@ jobs:
       - name: Build
         run: >
           cmake --build build --config Release --parallel 4 --target
-          WindMorph_VST3 WindMorph_Standalone WindMorphRenderTest WindMorphHostCheck
+          ${PLUGIN_TARGET}_VST3 ${PLUGIN_TARGET}_Standalone ${PLUGIN_TARGET}RenderTest ${PLUGIN_TARGET}HostCheck
 
       - name: Test
         run: |
-          build/WindMorphRenderTest_artefacts/Release/WindMorphRenderTest demos
-          build/WindMorphHostCheck_artefacts/Release/WindMorphHostCheck \
-            "build/WindMorph_artefacts/Release/VST3/Wind Morph.vst3"
+          build/${PLUGIN_TARGET}RenderTest_artefacts/Release/${PLUGIN_TARGET}RenderTest demos
+          build/${PLUGIN_TARGET}HostCheck_artefacts/Release/${PLUGIN_TARGET}HostCheck \
+            "build/${PLUGIN_TARGET}_artefacts/Release/VST3/${PLUGIN_NAME}.vst3"
 
       - name: Package
         run: |
           mkdir -p stage/Demos
-          out="build/WindMorph_artefacts/Release"
+          out="build/${PLUGIN_TARGET}_artefacts/Release"
           cp -R "$out"/VST3/*.vst3 stage/
           cp "$out"/Standalone/*.exe stage/
           cp demos/*.wav demos/*.png stage/Demos/
@@ -50,6 +58,6 @@ jobs:
       # The artifact is the zip itself, so the download has the plugin straight inside.
       - uses: actions/upload-artifact@v4
         with:
-          name: WindMorph-Windows
+          name: ${{ env.ARTIFACT_NAME }}
           path: wind-morph/stage/
           if-no-files-found: error
