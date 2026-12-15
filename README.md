@@ -9,3 +9,11 @@ Brian's phone web apps, one folder each, served by GitHub Pages at https://brian
 | FixFirst Track | `fixfirst-track/` | https://briangooding.github.io/apps/fixfirst-track/ |
 
 Each app keeps its own settings and saved data on the phone, because each folder installs as its own home-screen app.
+
+## Audio plugins
+
+| Plugin | Folder | Download |
+|---|---|---|
+| Infinite Bow - magnetic/acoustic string sustainer, VST3 for Windows | `infinite-bow/` | Actions tab > latest **Infinite Bow (Windows VST3)** run > `InfiniteBow-Windows` |
+
+The plugin is built by its own workflow, which only runs when `infinite-bow/` changes, so the web apps aren't affected.
