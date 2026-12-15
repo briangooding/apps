@@ -7,5 +7,6 @@ Brian's phone web apps, one folder each, served by GitHub Pages at https://brian
 | App | Folder | Live |
 |---|---|---|
 | FixFirst Track | `fixfirst-track/` | https://briangooding.github.io/apps/fixfirst-track/ |
+| Street Finder | `street-finder/` | https://briangooding.github.io/apps/street-finder/docs/ |
 
 Each app keeps its own settings and saved data on the phone, because each folder installs as its own home-screen app.
