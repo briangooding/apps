@@ -12,9 +12,4 @@ Each app keeps its own settings and saved data on the phone, because each folder
 
 ## Audio plugins
 
-| Plugin | Folder | Download |
-|---|---|---|
-| Infinite Bow - magnetic/acoustic string sustainer, VST3 for Windows | `infinite-bow/` | Actions tab > latest **Infinite Bow (Windows VST3)** run > `InfiniteBow-Windows` |
-| Wind Morph 2 - physical-modeling wind instruments (dizi, duduk, xiao, flute, sax...) with smooth morphing, instrument on/off and reference recordings, VST3 for Windows (Wind Morph 1 stays available in the sources) | `wind-morph/` | Actions tab > latest **Wind Morph** run > `WindMorph2-Windows` |
-
-Each plugin is built by its own workflow, which only runs when that plugin's folder changes, so the web apps aren't affected.
+Audio projects and plugins (Infinite Bow, Wind Morph and others) now live in https://github.com/briangooding/audio.
