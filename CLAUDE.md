@@ -3,7 +3,7 @@
 ## Rule: one repo, one folder per app
 
 This repo is the single home for everything built here. When making a new app, plugin or tool,
-**create a new folder and name it first** (for example `fixfirst-track/`), then build inside it. Do not
+**create a new folder and name it first** (for example `investor-research/`), then build inside it. Do not
 create a new repository for it. The user works only through Claude, so fewer repos is simpler.
 
 Each app is self-contained in its folder. Web apps are served by GitHub Pages from this repo. 
