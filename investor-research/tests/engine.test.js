@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createClaude, readStream, costOf, cleanUrl } from '../claude.js';
-import { createEngine, newRun, addFindings, finishReport, age, toRule } from '../engine.js';
-import { activeRules, blockedSites, systemFor, AGENTS, SUBMIT_FINDINGS } from '../agents.js';
-import { DEMO_BRIEF, demoClient } from '../demo.js';
+import { createEngine, newRun, addFindings, addEarlier, finishReport, finishResult, age, toRule, toNumber, datesDiffer } from '../engine.js';
+import { activeRules, blockedSites, systemFor, mentions, AGENTS, SUBMIT_FINDINGS } from '../agents.js';
+import { DEMO_BRIEF, DEMO_QUICK, demoClient } from '../demo.js';
 import { toCsv, toMarkdown } from '../export.js';
 
 // Builds a streamed API reply, cut into awkward pieces the way a real network does.
@@ -139,5 +139,91 @@ test('exports neutralize spreadsheet formulas and label the sample', async () =>
 
 test('every schema object closes its properties, as the API requires', () => {
   const walk = (s) => { if (s.type === 'object') { assert.equal(s.additionalProperties, false); assert.deepEqual(s.required, Object.keys(s.properties)); Object.values(s.properties).forEach(walk); } if (s.items) walk(s.items); };
+  Object.values(AGENTS).forEach((a) => a.schema && walk(a.schema)); walk(SUBMIT_FINDINGS.input_schema);
+});
+
+/* ---------- History, comparisons, notes and formats ---------- */
+const note = (o) => ({ id: 'N1', scope: 'subject', subject: 'Harborline Pumps (made-up)', text: 'Seals worry me', createdAt: '2026-12-01T00:00:00Z', ...o });
+const spy = () => { const c = demoClient({ delay: 0 }); const seen = []; const { think, collect } = c; c.think = (a, s, t) => { seen.push([a, t]); return think(a, s, t); }; c.collect = (s, t, o) => { seen.push(['collector', t]); return collect(s, t, o); }; return { c, seen, of: (a) => seen.filter(([x]) => x === a).map(([, t]) => t) }; };
+
+test('notes reach the thinking agents as opinion, never the collectors, and only for matching names', async () => {
+  const s = spy();
+  const run = await createEngine({ client: s.c, rules: [], notes: [note(), note({ id: 'N2', subject: 'Other Co', text: 'Unrelated' }), note({ id: 'N3', scope: 'all', subject: '', text: 'I avoid debt' })] }).execute(newRun(DEMO_BRIEF, { demo: true }));
+  assert.match(s.of('analyst')[0], /<investor_commentary>\nN1 .*Seals worry me\nN3 .*I avoid debt/);
+  assert.doesNotMatch(s.of('analyst')[0], /Unrelated/);
+  assert.ok(s.of('collector').every((t) => !/Seals worry me/.test(t)));
+  assert.deepEqual(run.report.commentary.map((c) => c.note_id), ['N1', 'N3']);
+});
+
+test('names match whole words only', () => {
+  assert.ok(mentions('Compare GE with Siemens', 'GE'));
+  assert.ok(!mentions('Germany and change', 'GE'));
+  assert.ok(mentions('C++ Corp (US) vs x', 'C++ Corp (US)'));
+});
+
+test('a quick comparison gives each option its own collector and skips the Planner and Skeptic', async () => {
+  const s = spy();
+  const run = await createEngine({ client: s.c, rules: [] }).execute(newRun(DEMO_QUICK, { demo: true }));
+  assert.equal(run.status, 'done');
+  assert.equal(s.of('collector').length, 3); assert.equal(s.of('planner').length + s.of('skeptic').length, 0);
+  assert.match(s.of('collector')[0], /past 5 years/);
+  assert.match(s.of('writer')[0], /<format>\nOne comparison table/);
+});
+
+test('facts from an earlier report on the same name are reused and labeled', async () => {
+  const first = await createEngine({ client: demoClient({ delay: 0 }), rules: [] }).execute(newRun(DEMO_BRIEF, { demo: true }));
+  const next = newRun({ ...DEMO_BRIEF, company: 'Tidewell Flow (made-up)', compare: '' }, { demo: true });
+  addEarlier(next, [first]);
+  assert.equal(next.findings.length, 3); assert.ok(next.findings.every((f) => f.earlier && /Tidewell/.test(f.about)));
+  const real = newRun(DEMO_BRIEF); addEarlier(real, [first]);
+  assert.equal(real.findings.length, 0, 'sample facts must never reach real research');
+});
+
+test('history points and comparison cells need a cited fact that contains the number', async () => {
+  const run = await createEngine({ client: demoClient({ delay: 0 }), rules: [] }).execute(newRun(DEMO_BRIEF, { demo: true }));
+  const raw = structuredClone(run.report);
+  raw.history[0].points[0].value = '$999 million'; raw.comparison[0].cells[1].value = '77%';
+  const out = finishReport(run, raw);
+  assert.equal(out.history[0].points.length, 5); assert.equal(out.comparison[0].cells[1].value, ''); assert.equal(out.removed, 2);
+});
+
+test('a figure the cited facts do not contain is flagged in an answer', async () => {
+  const run = await createEngine({ client: demoClient({ delay: 0 }), rules: [] }).execute(newRun(DEMO_QUICK, { demo: true }));
+  const out = finishResult(run, { title: 't', answer: 'Revenue was $500 million', answer_finding_ids: ['F1'], caveats: [], blocks: [{ type: 'paragraph', text: 'no source', finding_ids: ['F999'], items: [], columns: [], rows: [] }] });
+  assert.deepEqual(out.odd, ['500']); assert.equal(out.blocks[0].unsourced, true);
+});
+
+test('numbers for charts: units, minus signs, and refusing to guess', () => {
+  assert.deepEqual(['$1.2 billion', '(3.4%)', '-5%', '-$2.5 million', '$412 million', '2.9x', '10 to 12%', 'n/a'].map(toNumber), [1.2e9, -3.4, -5, -2.5e6, 412e6, 2.9, null, null]);
+  assert.ok(datesDiffer([{ value: '1', as_of: '2024-12' }, { value: '2', as_of: '2026-06' }]));
+  assert.ok(!datesDiffer([{ value: '1', as_of: '2026' }, { value: '2', as_of: '2026-06' }]));
+});
+
+test('a follow-up can skip searching, and is saved with its answer', async () => {
+  const s = spy(); const e = createEngine({ client: s.c, rules: [] });
+  const run = await e.execute(newRun(DEMO_QUICK, { demo: true })); const before = s.of('collector').length;
+  await e.ask(run, { question: 'And in 2016?', search: false });
+  assert.equal(s.of('collector').length, before); assert.equal(run.answers[0].question, 'And in 2016?');
+  assert.match(toMarkdown(run), /## And in 2016\?/);
+});
+
+test('a chosen format adds the Writer after the Skeptic, with its warnings', async () => {
+  const s = spy();
+  const run = await createEngine({ client: s.c, rules: [] }).execute(newRun({ ...DEMO_BRIEF, formatText: 'My memo' }, { demo: true }));
+  assert.equal(s.seen.at(-1)[0], 'writer'); assert.match(s.of('writer')[0], /rests on one survey/); assert.ok(run.result);
+  assert.match(toMarkdown(run), /## Then and now[\s\S]*## Next to the alternatives/);
+});
+
+test('newest models: a layout failure is retried once, and only the last text block is read', async () => {
+  const bad = () => reply([{ type: 'text', text: '{"are' }], 'schema_enforcement_failed');
+  const good = fake([bad, () => reply([{ type: 'text', text: 'Here it is' }, { type: 'text', text: '{"areas":[]}' }])]);
+  assert.deepEqual(await claude(good).think('planner', 's', 't'), { areas: [] });
+  const never = fake([bad, bad, bad]);
+  await assert.rejects(claude(never).think('planner', 's', 't'), /required layout/);
+  assert.equal(never.sent.length, 2);
+});
+
+test('newest models: every list item ends in a short field, so lists are not cut off', () => {
+  const walk = (s) => { if (s.type === 'array' && s.items.type === 'object') assert.equal(Object.keys(s.items.properties).at(-1), 'n'); Object.values(s.properties || {}).forEach(walk); if (s.items) walk(s.items); };
   Object.values(AGENTS).forEach((a) => a.schema && walk(a.schema)); walk(SUBMIT_FINDINGS.input_schema);
 });

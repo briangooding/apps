@@ -3,8 +3,9 @@ const NAME = 'investor-research';
 let opening;
 function open() {
   opening ??= new Promise((ok, no) => {
-    const r = indexedDB.open(NAME, 1);
-    r.onupgradeneeded = () => { r.result.createObjectStore('runs', { keyPath: 'id' }); r.result.createObjectStore('rules', { keyPath: 'id' }); };
+    const r = indexedDB.open(NAME, 2);
+    // Adds only what is missing, so saved reports survive an update.
+    r.onupgradeneeded = () => { for (const s of ['runs', 'rules', 'notes', 'formats']) if (!r.result.objectStoreNames.contains(s)) r.result.createObjectStore(s, { keyPath: 'id' }); };
     r.onsuccess = () => ok(r.result);
     r.onerror = () => no(r.error);
   });

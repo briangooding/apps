@@ -103,6 +103,7 @@ export function createClaude({ apiKey, thinkModel, collectModel, onCost, signal,
           onCost?.(costOf(model, msg.usage));
           if (msg.stop_reason === 'refusal') throw new ApiError('Claude declined this request. Try rewording the brief.', { status: 400 });
           if (msg.stop_reason === 'max_tokens') throw new ApiError('The answer was too long to finish. Try fewer data types or a lower depth.', { status: 400 });
+          if (msg.stop_reason === 'schema_enforcement_failed') throw Object.assign(new ApiError('Claude could not fit its answer into the required layout. Press Continue to try again.'), { once: true });
           return msg;
         }
         let detail = '';
@@ -114,7 +115,7 @@ export function createClaude({ apiKey, thinkModel, collectModel, onCost, signal,
         error = e instanceof ApiError ? e : new ApiError(e instanceof TypeError ? 'Could not reach Claude. Check your internet connection.' : e.message);
       }
       const canRetry = !error.fatal && (error.status === 0 || error.status === 429 || error.status >= 500);
-      if (!canRetry || attempt >= 3) throw error;
+      if (!canRetry || attempt >= (error.once ? 1 : 3)) throw error;
       await pause(Math.min(Math.max((error.retryAfter || 0) * 1000, 2000 * 3 ** attempt), 60000), signal);
     }
   }
@@ -123,12 +124,12 @@ export function createClaude({ apiKey, thinkModel, collectModel, onCost, signal,
     // Agents that think: return JSON in the agent's schema.
     async think(agent, system, text) {
       const msg = await send(thinkModel, {
-        max_tokens: 32000,
+        max_tokens: 48000,
         system,
         messages: [{ role: 'user', content: text }],
         output_config: { format: { type: 'json_schema', schema: AGENTS[agent].schema } },
       });
-      const out = msg.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
+      const out = msg.content.filter((b) => b.type === 'text').at(-1)?.text || '';
       try { return JSON.parse(out); } catch { throw new ApiError(`The ${AGENTS[agent].name} returned an answer the app could not read. Press Continue to try again.`); }
     },
 
@@ -143,12 +144,12 @@ export function createClaude({ apiKey, thinkModel, collectModel, onCost, signal,
       let queries = 0;
       let reminded = false;
       for (let turn = 0; turn < 10; turn++) {
-        const msg = await send(collectModel, { max_tokens: 16000, system, messages, tools });
+        const msg = await send(collectModel, { max_tokens: 24000, system, messages, tools });
         for (const b of msg.content) {
           if (b.type === 'server_tool_use' && b.name === 'web_search') queries++;
           if (b.type === 'web_search_tool_result' && Array.isArray(b.content)) b.content.forEach((r) => seen.add(cleanUrl(r.url)));
         }
-        const submitted = msg.content.find((b) => b.type === 'tool_use' && b.name === 'submit_findings');
+        const submitted = msg.stop_reason === 'tool_use' && msg.content.find((b) => b.type === 'tool_use' && b.name === 'submit_findings');
         if (submitted) return { findings: submitted.input.findings || [], notFound: submitted.input.not_found || [], seen, queries };
         messages.push({ role: 'assistant', content: msg.content });
         if (msg.stop_reason === 'pause_turn') continue;
