@@ -25,7 +25,7 @@ https://briangooding.github.io/apps/investor-research/
 
 - Uses those rules in every later run, and can update the current report right away
 
-- Exports to PDF (print), Markdown and CSV
+- Exports to Excel (one sheet for each part of the report, with real numbers and source links), PDF (print), Markdown and CSV
 
 ### The agents
 
@@ -69,6 +69,8 @@ https://briangooding.github.io/apps/investor-research/
 
 6. Press **Add note** on any point to record your own view. See and edit notes, formats and rules under **Memory**.
 
+7. Press **Download Excel** under **Take it with you** to get the analysis as a workbook. A single table has its own **Download table (Excel)** button. Charts are not included in the workbook.
+
 Reports, notes, formats, rules and settings stay in the browser. Use **Settings > Download backup** to keep a copy.
 
 ## Run locally
@@ -93,7 +95,8 @@ Plain HTML, CSS and JavaScript with no build step, calling the Claude API direct
 | `chart.js` | The history charts |
 | `demo.js` | The free sample |
 | `app.js`, `styles.css` | The screens |
-| `store.js`, `export.js` | Browser storage, Markdown and CSV |
+| `store.js`, `export.js` | Browser storage, Markdown, CSV and Excel exports |
+| `xlsx.js` | Writes the Excel file, with no library |
 
 The API key is kept for the open tab unless **Remember it on this device** is ticked. Every app on `briangooding.github.io` shares browser storage, so any app added there could read a remembered key. Only add code you trust.
 

@@ -1,6 +1,7 @@
-// Turns a report into Markdown, and its evidence into a spreadsheet file.
+// Turns a report into Markdown, CSV and Excel files.
 import { subjectOf, TYPES } from './agents.js';
 import { age, localDay } from './engine.js';
+import { figure, workbook } from './xlsx.js';
 
 const flat = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 const cell = (s) => flat(s).replace(/\|/g, '\\|');
@@ -48,4 +49,77 @@ export const tableCsv = (columns, rows) => '\ufeff' + [columns, ...rows].map((r)
 export function toCsv(run) {
   const rows = run.findings.map((f) => [f.id, f.about, f.claim, f.value, f.as_of, age(f.as_of), f.effect, f.source_type, f.source_title, f.source_url]);
   return tableCsv(['ID', 'About', 'Fact', 'Value', 'As of', 'Age', 'Effect on case', 'Source type', 'Source', 'Link'], rows);
+}
+
+const ids = (x) => (x.finding_ids || []).join(', ');
+const note = (x) => (x.unsourced ? 'No source given' : x.odd?.length ? `Worked out by the agent, check: ${x.odd.join(', ')}` : '');
+
+// Rows for an answer written in the investor's own layout.
+function answerRows(a) {
+  const line = (text, x) => [text, x.finding_ids?.length ? ids(x) : '', note(x)];
+  return [{ bold: [a.answer] }, line('', { finding_ids: a.answer_finding_ids, odd: a.odd, unsourced: a.unsourced }), ...a.blocks.flatMap((b) => {
+    if (b.type === 'heading') return [[], { bold: [b.text] }];
+    if (b.type === 'paragraph') return [line(b.text, b)];
+    if (b.type === 'bullets') return b.items.map((i) => line(i.text, i));
+    return [[], ...(b.text ? [{ bold: [b.text] }] : []), { header: [...b.columns, 'Facts', 'Check'] }, ...b.rows.map((x) => [...x.cells.map((c, i) => (i ? figure(c) : c)), ids(x), note(x)])];
+  }), ...(a.caveats.length ? [[], { bold: ['Keep in mind'] }, ...a.caveats.map((c) => [c])] : [])];
+}
+const answerSheet = (name, rows) => {
+  const columns = Math.max(3, ...rows.map((r) => (r.header || r.bold || r).length));
+  return { name, widths: [70, ...Array(columns - 1).fill(20)], rows };
+};
+
+// The label is short where the first column is narrow, so it does not stretch the row.
+const sample = (run, width) => (run.demo ? [{ bold: [width < 40 ? 'SAMPLE' : 'SAMPLE: the companies and every fact here are made up.'] }] : []);
+// Every sheet of a sample says so at the top. A table sheet keeps its header row on screen.
+function finish(run, sheets) {
+  return workbook(sheets.map((s) => {
+    const top = sample(run, s.widths[0]);
+    const rows = [...top, ...s.rows];
+    const header = s.rows[0]?.header ? top.length + 1 : 0;
+    return { ...s, rows, freeze: header, filter: s.sortable && rows.length > header ? `A${header}:${String.fromCharCode(64 + s.widths.length)}${rows.length}` : '' };
+  }));
+}
+const tableSheet = (name, header, widths, rows, sortable = false) => ({ name, widths, rows: [{ header }, ...rows], sortable });
+
+// One table from the screen.
+export const tableXlsx = (run, columns, rows) => finish(run, [tableSheet('Table', columns, columns.map((_, i) => (i ? 18 : 34)), rows.map((r) => r.map((c, i) => (i ? figure(c) : c))))]);
+
+// The whole report: one sheet for each part, and the facts behind it with working links.
+export function toXlsx(run) {
+  const r = run.report;
+  const flags = (i) => (run.audit?.flags || []).filter((f) => f.item_id === i.id).map((f) => `${f.severity}: ${f.problem}`).join('\n');
+  const summary = [
+    { bold: [r ? `${subjectOf(run.brief)}: decision brief` : run.result.title] },
+    [r ? `${TYPES[run.brief.type].label}. Version ${run.version}. Updated ${localDay(new Date(run.updatedAt))}.` : `Quick answer, not checked by the Skeptic. Updated ${localDay(new Date(run.updatedAt))}.`],
+    [],
+    ...(run.brief.question ? [{ bold: ['Question'] }, [run.brief.question]] : []),
+    ...(run.brief.decision ? [{ bold: ['Decision'] }, [run.brief.decision]] : []),
+    ...(r ? [{ bold: ['Headline'] }, [r.headline], { bold: ['Summary'] }, [`${r.summary}${cite(r.summary_finding_ids)}`], { bold: [`Confidence: ${r.confidence}`] }, [r.confidence_reason]] : []),
+    [],
+    ['Research aid, not investment advice. AI agents can misread sources, so open the source before relying on a figure.'],
+  ];
+  const sheets = [{ name: 'Summary', widths: [100], rows: summary }];
+  if (run.result) sheets.push(answerSheet(r ? 'In your format' : 'Answer', answerRows(run.result)));
+  (run.answers || []).forEach((a, i) => sheets.push(answerSheet(`Follow-up ${i + 1}`, [['You asked:'], [a.question], [], ...answerRows(a.result)])));
+  if (r) {
+    if (r.metrics.length) sheets.push(tableSheet('Key figures', ['Figure', 'Value', 'As of', 'Facts'], [44, 20, 14, 16], r.metrics.map((m) => [m.name, figure(m.value), m.as_of, ids(m)])));
+    const cases = [['For', r.bull], ['Against', r.bear], ['Red flag', r.red_flags]].flatMap(([side, list]) => list.map((i) => [side, i.title, i.detail, i.strength || '', ids(i), flags(i)]));
+    if (cases.length) sheets.push(tableSheet('For and against', ['Side', 'Point', 'Detail', 'Evidence', 'Facts', 'Skeptic'], [12, 34, 70, 12, 14, 40], cases, true));
+    if (r.history?.length) sheets.push(tableSheet('History', ['Figure', 'Unit', 'Period', 'Value', 'Facts', 'Reading', 'Skeptic'], [34, 16, 12, 18, 14, 60, 40], r.history.flatMap((s) => s.points.map((p, i) => [s.title, s.unit || '', p.period, figure(p.value), ids(p), i ? '' : s.reading, i ? '' : flags(s)])), true));
+    if (r.comparison?.length) {
+      const n = r.options.length;
+      const table = tableSheet('Comparison', ['Measure', ...r.options, ...r.options.map((o) => `As of: ${o}`), 'Facts', 'Reading', 'Skeptic'], [34, ...Array(n).fill(20), ...Array(n).fill(16), 18, 60, 40],
+        r.comparison.map((x) => [x.title, ...x.cells.map((c) => (c.value ? figure(c.value) : 'Not found')), ...x.cells.map((c) => (c.value ? c.as_of || 'no date' : '')), x.cells.flatMap((c) => c.finding_ids).join(', '), x.reading, flags(x)]));
+      if (r.relative_view) table.rows.push([], { bold: ['Overall'] }, [`${r.relative_view}${cite(r.relative_finding_ids)}`]);
+      sheets.push(table);
+    }
+    const other = [['Happened before', r.precedents], ['Would change the view', r.would_change], ['Check before committing', r.checklist], ['Still unknown', r.unknowns]]
+      .flatMap(([part, list]) => (list || []).map((i) => [part, i.title, i.detail, ids(i), flags(i)]));
+    if (other.length) sheets.push(tableSheet('Next checks', ['Part', 'Item', 'Detail', 'Facts', 'Skeptic'], [24, 34, 70, 14, 40], other, true));
+    if (r.commentary?.length) sheets.push(tableSheet('Your notes', ['Your note', 'Verdict', 'Detail', 'Facts'], [50, 16, 70, 14], r.commentary.map((c) => [run.notesUsed.find((n) => n.id === c.note_id)?.text || '', c.verdict, c.detail, ids(c)])));
+  }
+  sheets.push(tableSheet('Sources', ['ID', 'About', 'Fact', 'Value', 'As of', 'Age', 'Effect on case', 'Source type', 'Source', 'Link'], [7, 18, 60, 16, 12, 9, 14, 14, 30, 45],
+    run.findings.map((f) => [f.id, f.about || '', f.claim, figure(f.value), f.as_of, age(f.as_of), f.effect, f.source_type, f.source_title, { v: f.source_url, link: f.source_url }]), true));
+  return finish(run, sheets);
 }

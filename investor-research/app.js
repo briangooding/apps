@@ -2,7 +2,7 @@ import { AGENTS, TYPES, DEPTHS, FORMATS, LOOKBACKS, subjectOf, optionsOf, releva
 import { MODELS, createClaude } from './claude.js';
 import { createEngine, newRun, toRule, age, localDay, datesDiffer, toNumber } from './engine.js';
 import { DEMO_BRIEF, DEMO_QUICK, demoClient } from './demo.js';
-import { toMarkdown, toCsv, tableCsv } from './export.js';
+import { toMarkdown, toCsv, toXlsx, tableXlsx } from './export.js';
 import { trend } from './chart.js';
 import * as store from './store.js';
 
@@ -249,7 +249,8 @@ const notesPanel = () => h('section', { class: 'noprint', id: 'notes' });
 
 /* ---------- Answers, tables and trends ---------- */
 const oddNote = (x) => (x.unsourced ? h('span', { class: 'odd' }, 'No source given.') : x.odd?.length ? h('span', { class: 'odd' }, `Not in the cited facts: ${x.odd.join(', ')}. Worked out by the agent, so check it.`) : null);
-const tableTools = (name, columns, rows) => h('button', { type: 'button', class: 'quiet noprint', onclick: () => download(`${name.replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase()}.csv`, tableCsv(columns, rows), 'text/csv') }, 'Download table');
+const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const tableTools = (run, name, columns, rows) => h('button', { type: 'button', class: 'quiet noprint', onclick: () => download(`${name.replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase()}.xlsx`, tableXlsx(run, columns, rows), XLSX) }, 'Download table (Excel)');
 const grid = (label, columns, rows) => h('div', { class: 'scroll', tabindex: '0', role: 'region', 'aria-label': label }, h('table', {}, h('thead', {}, h('tr', {}, columns.map((c) => h('th', { scope: 'col' }, c)))), h('tbody', {}, rows)));
 
 function trendBlock(run, title, unit, points, reading) {
@@ -266,7 +267,7 @@ function result(run, r) {
       if (b.type === 'paragraph') return h('p', {}, b.text, ' ', cites(run, b.finding_ids), oddNote(b));
       if (b.type === 'bullets') return h('ul', { class: 'spaced' }, b.items.map((i) => h('li', {}, i.text, ' ', cites(run, i.finding_ids), oddNote(i))));
       if (b.type === 'trend') return trendBlock(run, b.text || b.columns[1], b.columns[1], b.rows.map((x) => ({ ...x, period: x.cells[0], value: x.cells[1] })));
-      return h('div', {}, b.text && h('h3', {}, b.text), grid(b.text || 'Table', [...b.columns, 'Facts'], b.rows.map((x) => h('tr', {}, x.cells.map((c, i) => h(i ? 'td' : 'th', i ? {} : { scope: 'row' }, c)), h('td', {}, cites(run, x.finding_ids), oddNote(x))))), tableTools(b.text || 'table', b.columns, b.rows.map((x) => x.cells)));
+      return h('div', {}, b.text && h('h3', {}, b.text), grid(b.text || 'Table', [...b.columns, 'Facts'], b.rows.map((x) => h('tr', {}, x.cells.map((c, i) => h(i ? 'td' : 'th', i ? {} : { scope: 'row' }, c)), h('td', {}, cites(run, x.finding_ids), oddNote(x))))), tableTools(run, b.text || 'table', b.columns, b.rows.map((x) => x.cells)));
     }),
     r.caveats.length > 0 && [h('h3', { class: 'blockhead' }, 'Keep in mind'), h('ul', { class: 'spaced' }, r.caveats.map((c) => h('li', {}, c)))]);
 }
@@ -282,7 +283,7 @@ function comparisonPart(run, r) {
   const columns = ['Measure', ...r.options];
   return h('section', {}, h('h2', {}, 'Next to the alternatives'), h('p', {}, r.relative_view, ' ', cites(run, r.relative_finding_ids)),
     grid('Comparison', columns, r.comparison.map((x) => h('tr', {}, h('th', { scope: 'row' }, x.title, datesDiffer(x.cells) && h('span', { class: 'odd' }, 'Dates differ by over a year')), x.cells.map((c) => h('td', {}, c.value ? [h('b', {}, c.value), h('span', { class: 'hint' }, `${c.as_of || 'No date'} `, cites(run, c.finding_ids))] : h('span', { class: 'hint' }, 'Not found')))))),
-    tableTools('comparison', [...columns, 'As of'], r.comparison.map((x) => [x.title, ...x.cells.map((c) => c.value || 'Not found'), x.cells.map((c) => c.as_of || 'no date').join('; ')])),
+    tableTools(run, 'comparison', [...columns, 'As of'], r.comparison.map((x) => [x.title, ...x.cells.map((c) => c.value || 'Not found'), x.cells.map((c) => c.as_of || 'no date').join('; ')])),
     h('ul', { class: 'spaced' }, r.comparison.map((x) => h('li', {}, h('b', {}, `${x.title}: `), x.reading, flagsFor(run, x.id), rate(run, x.id, x.title)))));
 }
 function commentaryPart(run, r) {
@@ -327,6 +328,7 @@ const factsPart = (run) => h('details', { class: 'box', id: 'sources' }, h('summ
   h('b', {}, `${f.id} `), f.claim, f.value && `: ${f.value}`, h('span', { class: 'hint' }, `${f.as_of || 'No date'}${f.use !== 'history' && age(f.as_of) === 'old' ? ', over 12 months old' : ''}. ${f.source_type}. ${f.earlier ? `From your report of ${f.earlier}. ` : ''}`, safeLink(f.source_url) ? h('a', { href: f.source_url, target: '_blank', rel: 'noopener noreferrer' }, f.source_title || f.source_url) : f.source_title), rate(run, f.id, f.id)))));
 const takeAway = (run) => h('section', { class: 'noprint' }, h('h2', {}, 'Take it with you'), h('div', { class: 'actions' },
   h('button', { type: 'button', onclick: () => { document.querySelectorAll('main details').forEach((d) => { d.open = true; }); print(); } }, 'Print or save as PDF'),
+  h('button', { type: 'button', onclick: () => download(fileName(run, 'xlsx'), toXlsx(run), XLSX) }, 'Download Excel'),
   h('button', { type: 'button', onclick: () => download(fileName(run, 'md'), toMarkdown(run), 'text/markdown') }, 'Download text'),
   h('button', { type: 'button', onclick: () => download(fileName(run, 'csv'), toCsv(run), 'text/csv') }, 'Download facts (CSV)')));
 const DISCLAIMER = 'Research aid, not investment advice. AI agents can misread sources, so open the source before relying on a figure.';
@@ -372,7 +374,7 @@ function download(name, text, type) {
   h('a', { href: url, download: name }).click();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
-const fileName = (run, ext) => `${subjectOf(run.brief).replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').toLowerCase()}-v${run.version}-${localDay(new Date(run.updatedAt))}.${ext}`;
+const fileName = (run, ext) => `${subjectOf(run.brief).replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 60).replace(/^-|-$/g, '').toLowerCase()}-v${run.version}-${localDay(new Date(run.updatedAt))}.${ext}`;
 
 function progress(run) {
   const live = state.running === run.id;

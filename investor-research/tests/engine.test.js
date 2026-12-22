@@ -4,7 +4,8 @@ import { createClaude, readStream, costOf, cleanUrl } from '../claude.js';
 import { createEngine, newRun, addFindings, addEarlier, finishReport, finishResult, age, toRule, toNumber, datesDiffer } from '../engine.js';
 import { activeRules, blockedSites, systemFor, mentions, AGENTS, SUBMIT_FINDINGS } from '../agents.js';
 import { DEMO_BRIEF, DEMO_QUICK, demoClient } from '../demo.js';
-import { toCsv, toMarkdown } from '../export.js';
+import { toCsv, toMarkdown, toXlsx } from '../export.js';
+import { figure } from '../xlsx.js';
 
 // Builds a streamed API reply, cut into awkward pieces the way a real network does.
 function reply(blocks, stop = 'end_turn', { cut = false, usage = {} } = {}) {
@@ -226,4 +227,21 @@ test('newest models: a layout failure is retried once, and only the last text bl
 test('newest models: every list item ends in a short field, so lists are not cut off', () => {
   const walk = (s) => { if (s.type === 'array' && s.items.type === 'object') assert.equal(Object.keys(s.items.properties).at(-1), 'n'); Object.values(s.properties || {}).forEach(walk); if (s.items) walk(s.items); };
   Object.values(AGENTS).forEach((a) => a.schema && walk(a.schema)); walk(SUBMIT_FINDINGS.input_schema);
+});
+
+test('Excel: clear figures become numbers that look the same, unclear ones stay text', () => {
+  assert.deepEqual(figure('$1.2 billion'), { v: 1200000000, format: '$#,##0.0,,," billion"' });
+  assert.deepEqual(figure('(3.4%)'), { v: -0.034, format: '0.0%' });
+  assert.deepEqual(figure('2025'), { v: 2025, format: '0' });
+  for (const s of ['10 to 12%', 'about 4', 'Calculated: 8%', '(3.4%', '=1+1', '']) assert.equal(figure(s), s);
+});
+
+test('Excel: every part of a report is exported, web text is never a formula, and samples are labeled', async () => {
+  const run = await createEngine({ client: demoClient({ delay: 0 }), rules: [] }).execute(newRun(DEMO_BRIEF, { demo: true }));
+  run.findings[0].claim = '=HYPERLINK("http://x")';
+  const text = new TextDecoder().decode(toXlsx(run));
+  for (const name of ['Summary', 'Key figures', 'For and against', 'History', 'Comparison', 'Sources']) assert.ok(text.includes(`<sheet name="${name}"`), name);
+  assert.ok(!text.includes('<f>')); assert.match(text, /=HYPERLINK\(&quot;http/); assert.match(text, /SAMPLE/);
+  const old = structuredClone(run); delete old.answers; delete old.result; delete old.report.history; delete old.report.precedents; delete old.report.comparison; delete old.report.commentary;
+  assert.ok(toXlsx(old).length > 1000);
 });
