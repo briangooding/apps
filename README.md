@@ -10,6 +10,7 @@ https://briangooding.github.io/apps/
 | Project | What it is | Live | Folder |
 |---|---|---|---|
 | FixFirst Track | Daily FixFirst plan (Build, FixFirst, Document) with a phone version of every laptop step | https://briangooding.github.io/apps/fixfirst-track/ | `fixfirst-track/` |
+| Investor Research | Research a company or market with AI agents that cite sources, weigh both sides and learn from an investor's feedback | https://briangooding.github.io/apps/investor-research/ | `investor-research/` |
 
 **Why one repo:** a new app is just a new folder, so there's no repo to create and no Pages to turn on each time.
 
