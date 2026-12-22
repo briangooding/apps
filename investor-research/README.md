@@ -61,13 +61,13 @@ https://briangooding.github.io/apps/investor-research/
 
 2. For real research, open **Settings** and paste a key from the [Claude Console](https://platform.claude.com/settings/keys). Research is billed to that account.
 
-3. Open **New**. Stay on **Quick question or comparison** for a fast answer, or choose **Full report** before a big decision. Start small to see what a run costs.
+3. Open **New**. Stay on **Quick answer** for a fast answer, or choose **Full report** before a big decision. Start small to see what a run costs. Extra settings, including the spending limit, are under **More options**.
 
 4. Keep the page open while it runs. If it stops, press **Continue**; finished steps are not repeated.
 
-5. Rate the points, press **Send my ratings to the Coach**, then **Keep** the rules you agree with.
+5. Press **Rate or note** under any point, rate it, open **Teach the agents**, press **Send my ratings to the Coach**, then **Keep** the rules you agree with.
 
-6. Press **Add note** on any point to record your own view. See and edit notes, formats and rules under **Memory**.
+6. Press **Rate or note**, then **Add note**, to record your own view. See and edit notes, formats and rules under **Memory**.
 
 7. Press **Download Excel** under **Take it with you** to get the analysis as a workbook. A single table has its own **Download table (Excel)** button. Charts are not included in the workbook.
 

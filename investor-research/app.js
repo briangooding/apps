@@ -31,6 +31,12 @@ const money = (n) => `$${n.toFixed(2)}`;
 const stamp = (iso) => { const d = new Date(iso); return `${localDay(d)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const safeLink = (url) => (/^https?:\/\//i.test(url) ? url : null);
 const field = (label, hint, input) => h('label', { class: 'field' }, h('span', { class: 'label' }, label), hint && h('span', { class: 'hint' }, hint), input);
+// A part of a page that stays closed until it is wanted. What was opened stays open when the page redraws.
+const opened = new Set();
+const fold = (key, title, kids, { open, id, cls } = {}) => h('details', { class: `fold ${cls || ''}`, id, open: open || opened.has(key), ontoggle: (e) => { if (e.target.open) opened.add(key); else opened.delete(key); } }, h('summary', {}, h('h2', {}, title)), kids);
+const limitInput = (value) => h('input', { name: 'limit', type: 'number', min: '0.5', step: '0.5', inputmode: 'decimal', value: String(value) });
+// Opens the closed options around a field, so a problem in it can be seen and fixed.
+const reveal = (el) => { const d = el.closest('details'); if (d) d.open = true; el.focus(); };
 const select = (id, options, value) => h('select', { id }, Object.entries(options).map(([k, o]) => h('option', { value: k, selected: k === value }, o.label || o)));
 
 async function save(run) {
@@ -100,8 +106,9 @@ const formatPicker = (id, value) => {
 const typeChips = (type, onchange) => h('fieldset', { class: 'field' }, h('legend', { class: 'label' }, 'What are you looking at?'),
   h('div', { class: 'types' }, Object.entries(TYPES).map(([k, t]) => h('label', { class: 'chip' }, h('input', { type: 'radio', name: 'type', value: k, checked: k === type, onchange: () => onchange?.(k) }), h('span', {}, t.label)))));
 const lookback = (value) => field('Look back', 'Puts today next to the past', h('select', { name: 'lookback' }, Object.entries(LOOKBACKS).map(([k, l]) => h('option', { value: k, selected: k === String(value) }, l))));
-const modeTabs = (on) => h('nav', { class: 'modes', 'aria-label': 'Kind of research' }, [['ask', 'Quick question or comparison'], ['full', 'Full report']].map(([k, l]) => h('a', { href: `#${k === 'ask' ? 'new' : 'full'}`, 'aria-current': k === on ? 'page' : null }, l)));
-const COST_NOTE = 'Research uses your own Claude API account, so you pay Anthropic for what you use. No new step starts once the limit is reached. The sample costs nothing and uses made-up companies.';
+const modeTabs = (on) => h('nav', { class: 'modes', 'aria-label': 'Kind of research' }, [['ask', 'Quick answer'], ['full', 'Full report']].map(([k, l]) => h('a', { href: `#${k === 'ask' ? 'new' : 'full'}`, 'aria-current': k === on ? 'page' : null }, l)));
+const COST_NOTE = 'You pay Anthropic for what research uses. No new step starts once the spending limit is reached. The sample is free and made up.';
+const buttons = (main_, sample) => h('div', { class: 'actions' }, h('button', { type: 'submit', class: 'primary' }, main_), h('button', { type: 'button', class: 'link', onclick: sample }, 'Try the free sample'));
 const recall = () => { try { return JSON.parse(setting.get('last', '{}')); } catch { return {}; } };
 
 function viewAsk() {
@@ -114,21 +121,22 @@ function viewAsk() {
     const limit = Number(get('limit'));
     error.textContent = '';
     if (!get('question')) { error.textContent = 'Type a question first.'; form.elements.question.focus(); return; }
-    if (!(limit > 0)) { error.textContent = 'Enter a spending limit above zero.'; form.elements.limit.focus(); return; }
+    if (!(limit > 0)) { error.textContent = 'Enter a spending limit above zero.'; reveal(form.elements.limit); return; }
     const f = await format.read();
     const brief = { mode: 'quick', type: get('type'), question: get('question'), compare: get('compare'), lookback: get('lookback'), formatText: f.formatText };
     setting.set('last', JSON.stringify({ ...last, type: brief.type, lookback: brief.lookback, askLimit: limit, askFormat: f.format }));
     start(newRun(brief, { limit }));
   } },
-  field('Your question', 'For example: is its debt high next to its past and its rivals?', h('textarea', { name: 'question', rows: '3', maxlength: '1500' })),
-  field('Compare these', 'Optional. Up to 5, one per line: companies, sectors, cities, an index', h('textarea', { name: 'compare', rows: '3', maxlength: '600' })),
-  h('div', { class: 'pair' }, lookback(last.lookback ?? 5), h('div', {}, format.el)),
-  typeChips(last.type in TYPES ? last.type : 'public'),
-  field('Spending limit (US$)', null, h('input', { name: 'limit', type: 'number', min: '0.5', step: '0.5', inputmode: 'decimal', value: String(last.askLimit || 1) })),
+  field('Your question', null, h('textarea', { name: 'question', rows: '4', maxlength: '1500', placeholder: 'For example: is its debt high next to its past and its rivals?' })),
+  field('Compare these (optional)', 'Up to 5, one per line', h('textarea', { name: 'compare', rows: '3', maxlength: '600' })),
+  h('details', { class: 'more' }, h('summary', {}, 'More options'),
+    typeChips(last.type in TYPES ? last.type : 'public'),
+    lookback(last.lookback ?? 5), format.el,
+    field('Spending limit (US$)', null, limitInput(last.askLimit || 1))),
   error,
-  h('div', { class: 'actions' }, h('button', { type: 'submit', class: 'primary' }, 'Get my answer'), h('button', { type: 'button', onclick: () => start(newRun(DEMO_QUICK, { demo: true })) }, 'Try the free sample')),
+  buttons('Get my answer', () => start(newRun(DEMO_QUICK, { demo: true }))),
   h('p', { class: 'hint' }, COST_NOTE));
-  show(h('h1', {}, 'Ask your analyst'), modeTabs('ask'), h('p', { class: 'lead' }, 'Pulls the figures, sets them beside the past and the alternatives, and lays them out your way. It skips the Skeptic, so use a full report before a big decision.'), form);
+  show(h('h1', {}, 'Ask your analyst'), modeTabs('ask'), h('p', { class: 'lead' }, 'A fast, sourced answer. Use a full report before a big decision.'), form);
 }
 
 function viewNew() {
@@ -147,34 +155,32 @@ function viewNew() {
     const limit = Number(get('limit'));
     error.textContent = '';
     if (!subjectOf(brief)) { error.textContent = 'Enter a company or an industry, so the agents know what to search for.'; form.elements.company.focus(); return; }
-    if (!brief.data.length) { error.textContent = 'Tick at least one kind of data to collect.'; return; }
-    if (!(limit > 0)) { error.textContent = 'Enter a spending limit above zero.'; form.elements.limit.focus(); return; }
+    if (!brief.data.length) { error.textContent = 'Tick at least one kind of data to collect.'; reveal(form.querySelector('[name=data]')); return; }
+    if (!(limit > 0)) { error.textContent = 'Enter a spending limit above zero.'; reveal(form.elements.limit); return; }
     const f = await format.read();
     brief.formatText = f.formatText;
     setting.set('last', JSON.stringify({ ...last, fullFormat: f.format, lookback: brief.lookback, type: brief.type, horizon: brief.horizon, depth: brief.depth, limit }));
     start(newRun(brief, { limit }));
   } },
   typeChips(type, fillData),
-  h('div', { class: 'pair' },
-    field('Company', 'Leave empty to research a whole industry or area', h('input', { name: 'company', type: 'text', maxlength: '120' })),
-    field('Industry or market', 'For example: industrial water pumps', h('input', { name: 'industry', type: 'text', maxlength: '160' }))),
-  h('div', { class: 'pair' },
-    field('Website or ticker', 'Optional. Avoids mixing up similar names', h('input', { name: 'ticker', type: 'text', maxlength: '120' })),
-    field('Place', 'Country, state or city', h('input', { name: 'geography', type: 'text', maxlength: '120' }))),
-  field('What decision are you making?', 'The agents rank facts by how much they matter to this', h('textarea', { name: 'decision', rows: '2', maxlength: '800' })),
-  h('fieldset', { class: 'field' }, h('legend', { class: 'label' }, 'Data to collect'), dataBox),
-  h('div', { class: 'pair' }, field('Compare with', 'Optional. One per line. Left empty, the agents pick close alternatives', h('textarea', { name: 'compare', rows: '3', maxlength: '600' })), h('div', {}, lookback(last.lookback ?? 5), format.el)),
-  field('Your own questions', 'Optional. One per line', h('textarea', { name: 'questions', rows: '3', maxlength: '2000' })),
-  h('div', { class: 'triple' },
+  field('Company', 'Leave empty to research a whole industry', h('input', { name: 'company', type: 'text', maxlength: '120' })),
+  field('Industry or market', null, h('input', { name: 'industry', type: 'text', maxlength: '160', placeholder: 'For example: industrial water pumps' })),
+  field('What decision are you making?', null, h('textarea', { name: 'decision', rows: '3', maxlength: '800' })),
+  h('details', { class: 'more' }, h('summary', {}, 'More options'),
+    field('Website or ticker', 'Avoids mixing up similar names', h('input', { name: 'ticker', type: 'text', maxlength: '120' })),
+    field('Place', null, h('input', { name: 'geography', type: 'text', maxlength: '120', placeholder: 'Country, state or city' })),
+    h('fieldset', { class: 'field' }, h('legend', { class: 'label' }, 'Data to collect'), dataBox),
+    field('Compare with', 'One per line. If empty, the agents pick close alternatives', h('textarea', { name: 'compare', rows: '3', maxlength: '600' })),
+    lookback(last.lookback ?? 5), format.el,
+    field('Your own questions', 'One per line', h('textarea', { name: 'questions', rows: '3', maxlength: '2000' })),
     field('Time horizon', null, h('select', { name: 'horizon' }, ['Under 1 year', '1 to 3 years', '3 to 5 years', 'Over 5 years'].map((x) => h('option', { selected: x === (last.horizon || '3 to 5 years') }, x)))),
     field('Depth', null, h('select', { name: 'depth' }, Object.entries(DEPTHS).map(([k, d]) => h('option', { value: k, selected: k === (last.depth || 'quick') }, `${d.label}: ${d.note}`)))),
-    field('Spending limit (US$)', null, h('input', { name: 'limit', type: 'number', min: '0.5', step: '0.5', inputmode: 'decimal', value: String(last.limit || 3) }))),
+    field('Spending limit (US$)', null, limitInput(last.limit || 3))),
   error,
-  h('div', { class: 'actions' }, h('button', { type: 'submit', class: 'primary' }, 'Start research'),
-    h('button', { type: 'button', onclick: () => start(newRun(DEMO_BRIEF, { demo: true })) }, 'Try the free sample')),
+  buttons('Start research', () => start(newRun(DEMO_BRIEF, { demo: true }))),
   h('p', { class: 'hint' }, COST_NOTE));
-  show(h('h1', {}, 'What do you need to decide?'), modeTabs('full'), h('p', { class: 'lead' }, 'A team of agents collects sourced facts, argues both sides, then checks its own work.'), form,
-    h('details', { class: 'box' }, h('summary', {}, 'Meet the agents'), h('ol', { class: 'spaced' }, Object.values(AGENTS).map((a) => h('li', {}, h('b', {}, a.name), `: ${a.job}.`)))));
+  show(h('h1', {}, 'What do you need to decide?'), modeTabs('full'), h('p', { class: 'lead' }, 'Agents collect sourced facts, argue both sides, then check the work.'), form,
+    fold('agents', 'Meet the agents', h('ol', { class: 'spaced' }, Object.values(AGENTS).map((a) => h('li', {}, h('b', {}, a.name), `: ${a.job}.`)))));
 }
 
 /* ---------- Reports list ---------- */
@@ -195,6 +201,7 @@ const BAD = ['Wrong or outdated', 'Weak source', 'Not relevant', 'Too vague', 'I
 
 function rate(run, id, name) {
   const box = h('div', { class: 'rate' });
+  let open = false;
   const change = (patch) => {
     run.feedback[id] = { ...(run.feedback[id] || {}), ...patch };
     if (!run.feedback[id].vote && !run.feedback[id].note) delete run.feedback[id];
@@ -203,6 +210,10 @@ function rate(run, id, name) {
   const draw = (focus) => {
     const fb = run.feedback[id] || {};
     const vote = (v, label) => h('button', { type: 'button', class: `vote ${v}`, 'aria-pressed': String(fb.vote === v), 'aria-label': `${label}: ${name}`, onclick: () => { change(fb.vote === v ? { vote: '', reasons: [], note: '' } : { vote: v, reasons: [] }); draw(v); } }, label);
+    if (!open && !fb.vote && !fb.note) {
+      fill(box, h('button', { type: 'button', class: 'link', 'aria-expanded': 'false', 'aria-label': `Rate or add a note: ${name}`, onclick: () => { open = true; draw('up'); } }, 'Rate or note'));
+      return;
+    }
     fill(box, vote('up', 'Helpful'), vote('down', 'Not helpful'), h('button', { type: 'button', class: 'vote', 'aria-label': `Add a note on: ${name}`, onclick: () => noteOn(run, name, box) }, 'Add note'));
     if (fb.vote) {
       box.append(h('div', { class: 'why' },
@@ -242,10 +253,10 @@ const noteItem = (n, after) => h('li', {}, h('p', {}, n.text), h('p', { class: '
 function drawNotes(run) {
   const el = $('notes'); if (!el) return;
   const mine = relevantNotes(state.notes.filter((n) => !!n.demo === !!run.demo), run.brief).reverse();
-  fill(el, h('h2', {}, 'Your notes'), h('p', { class: 'hint' }, 'Later research on the same names reads these and says whether the evidence backs them. The agents treat them as your opinion, never as fact.'),
+  fill(el, h('p', { class: 'hint' }, 'Later research on the same names reads these and says whether the evidence backs them. The agents treat them as your opinion, never as fact.'),
     mine.length > 0 && h('ul', { class: 'points' }, mine.map((n) => noteItem(n, () => drawNotes(run)))), noteForm(run, ''));
 }
-const notesPanel = () => h('section', { class: 'noprint', id: 'notes' });
+const notesPanel = (run) => fold(`${run.id}-notes`, 'Your notes', h('div', { id: 'notes' }), { cls: 'noprint' });
 
 /* ---------- Answers, tables and trends ---------- */
 const oddNote = (x) => (x.unsourced ? h('span', { class: 'odd' }, 'No source given.') : x.odd?.length ? h('span', { class: 'odd' }, `Not in the cited facts: ${x.odd.join(', ')}. Worked out by the agent, so check it.`) : null);
@@ -274,17 +285,17 @@ function result(run, r) {
 
 function historyPart(run, r) {
   if (!r.history?.length && !r.precedents?.length) return null;
-  return h('section', {}, h('h2', {}, 'Then and now'), h('p', { class: 'hint' }, 'What happened before. It does not show what will happen next.'),
+  return fold(`${run.id}-history`, 'Then and now', [h('p', { class: 'hint' }, 'What happened before. It does not show what will happen next.'),
     h('div', { class: 'trends' }, r.history.map((s) => h('div', {}, trendBlock(run, s.title, s.unit, s.points, s.reading), flagsFor(run, s.id), rate(run, s.id, s.title)))),
-    r.precedents.length > 0 && h('div', { class: 'block' }, h('h3', {}, 'Has this happened before?'), h('ol', { class: 'points' }, r.precedents.map((p) => h('li', {}, h('h3', {}, p.title), h('p', {}, p.detail, ' ', cites(run, p.finding_ids)), flagsFor(run, p.id), rate(run, p.id, p.title))))));
+    r.precedents.length > 0 && h('div', { class: 'block' }, h('h3', {}, 'Has this happened before?'), h('ol', { class: 'points' }, r.precedents.map((p) => h('li', {}, h('h3', {}, p.title), h('p', {}, p.detail, ' ', cites(run, p.finding_ids)), flagsFor(run, p.id), rate(run, p.id, p.title)))))]);
 }
 function comparisonPart(run, r) {
   if (!r.comparison?.length) return null;
   const columns = ['Measure', ...r.options];
-  return h('section', {}, h('h2', {}, 'Next to the alternatives'), h('p', {}, r.relative_view, ' ', cites(run, r.relative_finding_ids)),
+  return fold(`${run.id}-compare`, 'Next to the alternatives', [h('p', {}, r.relative_view, ' ', cites(run, r.relative_finding_ids)),
     grid('Comparison', columns, r.comparison.map((x) => h('tr', {}, h('th', { scope: 'row' }, x.title, datesDiffer(x.cells) && h('span', { class: 'odd' }, 'Dates differ by over a year')), x.cells.map((c) => h('td', {}, c.value ? [h('b', {}, c.value), h('span', { class: 'hint' }, `${c.as_of || 'No date'} `, cites(run, c.finding_ids))] : h('span', { class: 'hint' }, 'Not found')))))),
     tableTools(run, 'comparison', [...columns, 'As of'], r.comparison.map((x) => [x.title, ...x.cells.map((c) => c.value || 'Not found'), x.cells.map((c) => c.as_of || 'no date').join('; ')])),
-    h('ul', { class: 'spaced' }, r.comparison.map((x) => h('li', {}, h('b', {}, `${x.title}: `), x.reading, flagsFor(run, x.id), rate(run, x.id, x.title)))));
+    h('ul', { class: 'spaced' }, r.comparison.map((x) => h('li', {}, h('b', {}, `${x.title}: `), x.reading, flagsFor(run, x.id), rate(run, x.id, x.title))))]);
 }
 function commentaryPart(run, r) {
   if (!r.commentary?.length) return null;
@@ -314,8 +325,9 @@ function askPanel(run) {
         if (location.hash === `#run/${run.id}`) { viewRun(run); $(`answer-${run.answers.length}`).scrollIntoView({ block: 'start' }); say('Your answer is ready.'); }
       } catch (e) { state.running = null; draw(e.name === 'AbortError' ? 'Stopped.' : e.message, wanted); }
     };
-    fill(panel, h('h2', {}, 'Ask your analyst'), field('Question', 'For example: how did it do in the last downturn?', q), format.el,
-      h('label', { class: 'check' }, search, h('span', {}, 'Search for new facts. Untick for a faster, cheaper answer from the facts already here.')),
+    fill(panel, h('h2', {}, 'Ask your analyst'), field('Question', 'For example: how did it do in the last downturn?', q),
+      h('details', { class: 'more' }, h('summary', {}, 'More options'), format.el,
+        h('label', { class: 'check' }, search, h('span', {}, 'Search for new facts. Untick for a faster, cheaper answer from the facts already here.'))),
       problem && h('p', { class: 'error', role: 'alert' }, problem),
       h('div', { class: 'actions' }, h('button', { type: 'button', class: 'primary', onclick: () => go() }, 'Ask'), !run.demo && run.cost >= run.limit && h('button', { type: 'button', onclick: () => go(true) }, `Raise limit to ${money(Math.ceil(run.cost) + 1)} and ask`)));
   };
@@ -324,8 +336,8 @@ function askPanel(run) {
 }
 const answersPart = (run) => (run.answers || []).map((a, i) => h('section', { id: `answer-${i + 1}` }, h('h2', {}, a.question), h('p', { class: 'hint' }, `Asked ${stamp(a.date)}. Not checked by the Skeptic.`), result(run, a.result)));
 
-const factsPart = (run) => h('details', { class: 'box', id: 'sources' }, h('summary', {}, `All ${run.findings.length} facts and sources`), h('ol', { class: 'facts' }, run.findings.map((f) => h('li', { id: f.id, tabindex: '-1' },
-  h('b', {}, `${f.id} `), f.claim, f.value && `: ${f.value}`, h('span', { class: 'hint' }, `${f.as_of || 'No date'}${f.use !== 'history' && age(f.as_of) === 'old' ? ', over 12 months old' : ''}. ${f.source_type}. ${f.earlier ? `From your report of ${f.earlier}. ` : ''}`, safeLink(f.source_url) ? h('a', { href: f.source_url, target: '_blank', rel: 'noopener noreferrer' }, f.source_title || f.source_url) : f.source_title), rate(run, f.id, f.id)))));
+const factsPart = (run) => fold(`${run.id}-sources`, `Sources (${run.findings.length} facts)`, h('ol', { class: 'facts' }, run.findings.map((f) => h('li', { id: f.id, tabindex: '-1' },
+  h('b', {}, `${f.id} `), f.claim, f.value && `: ${f.value}`, h('span', { class: 'hint' }, `${f.as_of || 'No date'}${f.use !== 'history' && age(f.as_of) === 'old' ? ', over 12 months old' : ''}. ${f.source_type}. ${f.earlier ? `From your report of ${f.earlier}. ` : ''}`, safeLink(f.source_url) ? h('a', { href: f.source_url, target: '_blank', rel: 'noopener noreferrer' }, f.source_title || f.source_url) : f.source_title), rate(run, f.id, f.id)))), { id: 'sources' });
 const takeAway = (run) => h('section', { class: 'noprint' }, h('h2', {}, 'Take it with you'), h('div', { class: 'actions' },
   h('button', { type: 'button', onclick: () => { document.querySelectorAll('main details').forEach((d) => { d.open = true; }); print(); } }, 'Print or save as PDF'),
   h('button', { type: 'button', onclick: () => download(fileName(run, 'xlsx'), toXlsx(run), XLSX) }, 'Download Excel'),
@@ -356,9 +368,9 @@ function viewAnswer(run, head) {
   show(head, h('h1', { class: 'question' }, run.result.title), h('p', { class: 'hint' }, `Quick answer. Version ${run.version}. ${stamp(run.updatedAt)}. ${run.findings.length} sourced facts${run.demo ? '' : `, about ${money(run.cost)}`}.`),
     h('p', {}, h('b', {}, 'You asked: '), run.brief.question), result(run, run.result), rate(run, 'result', 'this answer'),
     notes.length > 0 && h('section', {}, h('h2', {}, 'How far to trust this'), h('p', {}, 'Quick answers skip the Skeptic. The app only checked that links and figures match the facts collected.'), h('ul', { class: 'spaced' }, notes.map((n) => h('li', {}, n)))),
-    answersPart(run), askPanel(run), notesPanel(), factsPart(run), feedbackPanel(run), takeAway(run), earlierVersions(run), h('p', { class: 'hint' }, DISCLAIMER));
+    answersPart(run), askPanel(run), notesPanel(run), factsPart(run), feedbackPanel(run), takeAway(run), earlierVersions(run), h('p', { class: 'hint' }, DISCLAIMER));
 }
-const earlierVersions = (run) => run.history.length > 0 && h('details', { class: 'box' }, h('summary', {}, 'Earlier versions'), run.history.map((v) => h('div', {}, h('h3', {}, `Version ${v.version}, ${stamp(v.date)}`), v.report ? [h('p', {}, v.report.headline), h('p', { class: 'hint' }, `Case for: ${v.report.bull.map((x) => x.title).join('; ')}. Case against: ${v.report.bear.map((x) => x.title).join('; ')}.`)] : h('p', {}, v.result.answer))));
+const earlierVersions = (run) => run.history.length > 0 && fold(`${run.id}-versions`, 'Earlier versions', run.history.map((v) => h('div', {}, h('h3', {}, `Version ${v.version}, ${stamp(v.date)}`), v.report ? [h('p', {}, v.report.headline), h('p', { class: 'hint' }, `Case for: ${v.report.bull.map((x) => x.title).join('; ')}. Case against: ${v.report.bear.map((x) => x.title).join('; ')}.`)] : h('p', {}, v.result.answer))));
 
 const cites = (run, ids) => h('span', { class: 'cites' }, ids.map((id) => { const f = run.findings.find((x) => x.id === id); return f && h('a', { href: `#${id}`, title: f.claim, onclick: (e) => { e.preventDefault(); $('sources').open = true; const row = $(id); row.scrollIntoView({ block: 'center' }); row.focus(); } }, id); }));
 const flagsFor = (run, id) => (run.audit?.flags || []).filter((f) => f.item_id === id).map((f) => h('p', { class: 'flag' }, h('b', {}, f.severity === 'serious' ? 'Skeptic, serious: ' : 'Skeptic, minor: '), f.problem));
@@ -367,7 +379,7 @@ function points(run, title, list, cls, empty) {
   return h('section', { class: `side ${cls || ''}` }, h('h2', {}, title), list.length ? h('ol', { class: 'points' }, list.map((i) => h('li', {},
     h('h3', {}, i.title), i.strength && h('span', { class: `strength ${i.strength}` }, `${i.strength} evidence`), h('p', {}, i.detail, ' ', i.finding_ids && cites(run, i.finding_ids)), flagsFor(run, i.id), rate(run, i.id, i.title)))) : h('p', { class: 'hint' }, empty || 'Nothing found.'));
 }
-const plain = (title, list, note) => (list.length ? h('section', {}, h('h2', {}, title), note && h('p', { class: 'hint' }, note), h('ol', { class: 'spaced' }, list.map((i) => h('li', {}, h('b', {}, i.title), h('br'), i.detail)))) : null);
+const plain = (title, list, note) => (list.length ? h('div', { class: 'block' }, h('h3', {}, title), note && h('p', { class: 'hint' }, note), h('ol', { class: 'spaced' }, list.map((i) => h('li', {}, h('b', {}, i.title), h('br'), i.detail)))) : null);
 
 function download(name, text, type) {
   const url = URL.createObjectURL(new Blob([text], { type }));
@@ -418,11 +430,12 @@ function viewRun(run, keepScroll = true) {
     r.red_flags.length > 0 && points(run, 'Red flags', r.red_flags, 'against'),
     historyPart(run, r),
     comparisonPart(run, r),
-    plain('Check before committing money', r.checklist, 'Most important first.'),
-    plain('What would change the view', r.would_change),
-    plain('Still unknown', r.unknowns),
+    r.checklist.length + r.would_change.length + r.unknowns.length > 0 && fold(`${run.id}-next`, 'Next checks', [
+      plain('Before committing money', r.checklist, 'Most important first.'),
+      plain('What would change the view', r.would_change),
+      plain('Still unknown', r.unknowns)]),
     h('section', {}, h('h2', {}, 'How far to trust this'), h('p', {}, run.audit.balance), notes.length > 0 && h('ul', { class: 'spaced' }, notes.map((n) => h('li', {}, n))), run.contradictions.length > 0 && [h('h3', {}, 'Sources that disagree'), h('ul', { class: 'spaced' }, run.contradictions.map((c) => h('li', {}, c.text, ' ', cites(run, c.finding_ids))))]),
-    answersPart(run), askPanel(run), notesPanel(), factsPart(run), feedbackPanel(run), takeAway(run), earlierVersions(run),
+    answersPart(run), askPanel(run), notesPanel(run), factsPart(run), feedbackPanel(run), takeAway(run), earlierVersions(run),
     h('p', { class: 'hint' }, DISCLAIMER));
   countRatings(run);
   drawNotes(run);
@@ -430,8 +443,8 @@ function viewRun(run, keepScroll = true) {
 }
 
 function feedbackPanel(run) {
-  const panel = h('section', { class: 'box noprint', id: 'feedback' });
-  const busy = (text) => fill(panel, h('h2', {}, 'Teach the agents'), h('p', { role: 'status' }, text));
+  const panel = h('div', { id: 'feedback' });
+  const busy = (text) => fill(panel, h('p', { role: 'status' }, text));
   const ask = async (answers) => {
     if (state.running) return;
     if (!run.demo && !apiKey.get()) { location.hash = 'settings'; return; }
@@ -449,8 +462,8 @@ function feedbackPanel(run) {
     const overall = run.feedback.overall?.note || '';
     if (!c) {
       const used = run.rulesUsed.length;
-      fill(panel, h('h2', {}, 'Teach the agents'),
-        h('p', {}, 'Mark points above as Helpful or Not helpful. The Coach turns your ratings into rules, and you approve each one before any agent uses it.'),
+      fill(panel,
+        h('p', {}, 'Press Rate or note under any point above. The Coach turns your ratings into rules, and you approve each one before any agent uses it.'),
         field('Anything missing from the whole report?', null, h('textarea', { rows: '2', maxlength: '1000', onchange: (e) => { const note = e.target.value.trim(); if (note) run.feedback.overall = { note }; else delete run.feedback.overall; save(run); countRatings(run); }, oninput: (e) => { $('teach').disabled = !e.target.value.trim() && !Object.keys(run.feedback).length; } }, overall)),
         h('p', { class: 'hint', id: 'rated' }), used > 0 && h('p', { class: 'hint' }, `This report already followed ${used} rule${used === 1 ? '' : 's'} learned from you.`),
         problem && h('p', { class: 'error', role: 'alert' }, problem),
@@ -459,7 +472,7 @@ function feedbackPanel(run) {
       return;
     }
     const answers = c.questions.map((q) => ({ question: q.question, answer: '' }));
-    fill(panel, h('h2', {}, 'What the Coach learned'),
+    fill(panel, h('h3', {}, 'What the Coach learned'),
       c.questions.length > 0 && h('div', {}, h('h3', {}, 'Quick question first'), c.questions.map((q, i) => field(q.question, q.why, h('input', { type: 'text', maxlength: '400', onchange: (e) => { answers[i].answer = e.target.value.trim(); } }))), h('div', { class: 'actions' }, h('button', { type: 'button', onclick: () => ask(answers) }, 'Send answer'))),
       c.rules.length > 0 ? [h('h3', {}, 'Proposed rules'), h('p', { class: 'hint' }, 'Edit the wording if you like. Nothing changes until you press Keep.'), h('ol', { class: 'points' }, c.rules.map((p) => proposal(run, p)))] : h('p', {}, 'No new rules came out of these ratings.'),
       c.declined.length > 0 && [h('h3', {}, 'Not turned into a rule'), h('ul', { class: 'spaced' }, c.declined.map((d) => h('li', {}, h('b', {}, `${d.feedback}. `), d.reason)))],
@@ -468,7 +481,7 @@ function feedbackPanel(run) {
       h('div', { class: 'actions' }, h('button', { type: 'button', class: 'primary', onclick: update }, 'Update this report'), h('button', { type: 'button', onclick: () => { run.coaching = null; save(run); draw(); } }, 'Change my ratings')));
   }
   draw();
-  return panel;
+  return fold(`${run.id}-teach`, 'Teach the agents', panel, { open: !!run.coaching, cls: 'noprint' });
 }
 
 const scopeName = (scope, type, subject) => ({ all: 'all research', type: `every ${TYPES[type]?.label.toLowerCase()} report`, subject: `${subject} only` }[scope]);
@@ -499,7 +512,7 @@ function viewLearned() {
       h('h3', {}, r.kind === 'block_site' ? `Never use ${r.domain}` : r.text), h('p', { class: 'hint' }, `${r.agent === 'all' ? 'All agents' : AGENTS[r.agent].name}. Applies to ${scopeName(r.scope, r.scope === 'type' ? r.scopeValue : 'public', r.from)}. Kept ${stamp(r.createdAt)}. ${r.demo ? 'Sample rule: it only affects the sample.' : ''}`), h('p', { class: 'hint' }, `Why: ${r.reason}`),
       h('div', { class: 'actions' }, h('label', { class: 'chip small' }, h('input', { type: 'checkbox', checked: r.enabled, onchange: (e) => { r.enabled = e.target.checked; saveRule(r); } }), h('span', {}, 'On')),
         h('button', { type: 'button', class: 'quiet', onclick: async () => { if (!confirm('Delete this rule? This cannot be undone.')) return; await drop('rules', r.id); viewLearned(); } }, 'Delete'))))) : h('p', {}, 'Nothing yet. Rate the points in a report, then send your ratings to the Coach.'),
-    h('details', { class: 'box' }, h('summary', {}, 'What feedback cannot change'), h('p', {}, 'The agents will not hide a risk, skip a source or push you toward a conclusion, even if a rule asks them to. If ratings could remove bad news, the reports would slowly turn into what you want to hear.')));
+    fold('limits', 'What feedback cannot change', h('p', {}, 'The agents will not hide a risk, skip a source or push you toward a conclusion, even if a rule asks them to. If ratings could remove bad news, the reports would slowly turn into what you want to hear.')));
 }
 
 /* ---------- Settings ---------- */
@@ -560,5 +573,7 @@ const themeLabel = () => { theme.textContent = document.documentElement.dataset.
 theme.addEventListener('click', () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; setting.set('theme', t); themeLabel(); });
 themeLabel();
 addEventListener('hashchange', route);
+// Closed parts still belong in a printed copy.
+addEventListener('beforeprint', () => document.querySelectorAll('main details').forEach((d) => { d.open = true; }));
 await load();
 route();
