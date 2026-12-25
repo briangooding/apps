@@ -1,0 +1,73 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { TRACKS, FIELD } from "../content.js";
+import * as G from "../game.js";
+
+const D = "2026-12-25";
+const perfect = [1, 1, 1];
+
+test("every lesson is complete and every task can be answered", () => {
+  const ids = new Set();
+  for (const t of TRACKS) {
+    assert.equal(FIELD[t.id].list.length, 4);
+    for (const l of t.lessons) {
+      assert.ok(!ids.has(l.id)); ids.add(l.id);
+      assert.ok(l.client && l.ask && l.pay && l.read.length === 3, l.id);
+      assert.equal(l.tasks.length, 3); assert.equal(l.review.length, 2);
+      for (const k of [...l.tasks, ...l.review]) {
+        assert.ok(k.q && k.h && k.w, l.id + k.q);
+        if (k.t === "pick") { assert.equal(new Set(k.o).size, 4, k.q); assert.ok(G.mark(k, 0).ok); assert.ok(!G.mark(k, 1).ok); }
+        else if (k.t === "order") { assert.ok(k.s.length >= 4); assert.ok(G.mark(k, k.s.map((_, i) => i)).ok); }
+        else if (k.t === "sort") { assert.ok(k.i.every(x => x[1] < k.b.length)); k.b.forEach((_, b) => assert.ok(k.i.some(x => x[1] === b), k.q)); }
+        else { assert.ok(["multi", "build", "spot"].includes(k.t)); assert.ok(k.o.some(x => x[1]) && k.o.some(x => !x[1]), k.q); }
+      }
+    }
+  }
+  assert.equal(ids.size, 20);
+});
+test("a new job pays, raises mastery and books a repeat visit", () => {
+  const s = G.fresh(D), r = G.finishJob(s, "basics-1", "new", perfect, D);
+  assert.equal(r.total, 100); assert.equal(s.cash, 100); assert.equal(G.level(s, "basics-1"), 1);
+  assert.equal(r.due, "2026-12-26"); assert.equal(G.visitKind(s, "basics-1", D), "practice");
+  assert.equal(G.visitKind(s, "basics-1", "2026-12-26"), "repeat");
+});
+test("a failed first job pays nothing, unlocks nothing and can be redone for full pay", () => {
+  const s = G.fresh(D), r = G.finishJob(s, "basics-1", "new", [1, 0, 0], D);
+  assert.equal(r.passed, false); assert.equal(r.total, 0); assert.equal(G.isOpen(s, G.lessonById["basics-2"]), false);
+  assert.equal(G.visitKind(s, "basics-1", D), "new");
+});
+test("mastery needs spaced visits, and practice cannot farm it", () => {
+  const s = G.fresh(D); let day = D;
+  G.finishJob(s, "basics-1", "new", perfect, day);
+  assert.equal(G.finishJob(s, "basics-1", "practice", perfect, day).total, 0); assert.equal(G.level(s, "basics-1"), 1);
+  for (let want = 2; want <= 4; want++) { day = s.lessons["basics-1"].due; assert.equal(G.visitKind(s, "basics-1", day), "repeat"); G.finishJob(s, "basics-1", "repeat", perfect, day); assert.equal(G.level(s, "basics-1"), want); }
+  assert.equal(G.daysBetween(D, day), 11);
+  day = s.lessons["basics-1"].due; G.finishJob(s, "basics-1", "repeat", [0, 0, 0], day); assert.equal(G.level(s, "basics-1"), 3);
+});
+test("shop income follows mastery and stops at three days", () => {
+  const s = G.fresh(D); G.finishJob(s, "basics-1", "new", perfect, D); const c = s.cash;
+  assert.equal(G.collect(s, D), 0); assert.equal(G.collect(s, "2027-01-20"), 15); assert.equal(s.cash, c + 15);
+  assert.equal(G.collect(s, "2027-01-20"), 0); assert.equal(G.collect(s, "2027-01-01"), 0);
+});
+test("buying needs cash and happens once", () => {
+  const s = G.fresh(D); assert.equal(G.buy(s, "cat", D), false); s.cash = 500;
+  assert.ok(G.buy(s, "cat", D)); assert.equal(G.buy(s, "cat", D), false); assert.ok(G.buy(s, "premises", D)); assert.equal(s.cash, 30);
+  assert.equal(G.finishJob(s, "basics-1", "new", perfect, D).total, 110);
+});
+test("real jobs pay only for new ticks", () => {
+  const s = G.fresh(D);
+  assert.equal(G.finishField(s, "basics", "x", [true, true, false, false], D), 150);
+  assert.equal(G.finishField(s, "basics", "x", [true, true, true, true], D), 150);
+  assert.equal(G.finishField(s, "basics", "x", [true, true, true, true], D), 0);
+});
+test("streak counts back from today or yesterday", () => {
+  const s = G.fresh(D); s.days = { "2026-12-23": { jobs: 1 }, "2026-12-24": { jobs: 2 } };
+  assert.equal(G.streak(s, D), 2); assert.equal(G.streak(s, "2026-12-27"), 0);
+});
+test("saves survive a round trip and bad ones are refused or repaired", () => {
+  const s = G.fresh(D); G.finishJob(s, "basics-1", "new", perfect, D);
+  assert.deepEqual(G.clean(JSON.parse(JSON.stringify(s)), D), s);
+  assert.equal(G.clean({ hello: 1 }, D), null); assert.equal(G.clean(null, D), null);
+  const b = G.clean({ v: 1, name: "<img src=x>", cash: "lots", premises: 99, extras: ["cat", "yacht"], lessons: { "basics-1": { level: 77 } }, log: [null] }, D);
+  assert.equal(b.cash, 0); assert.equal(b.premises, 4); assert.deepEqual(b.extras, ["cat"]); assert.equal(b.lessons["basics-1"].level, 4); assert.ok(!/[<>]/.test(b.name));
+});

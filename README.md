@@ -9,6 +9,7 @@ https://briangooding.github.io/apps/
 
 | Project | What it is | Live | Folder |
 |---|---|---|---|
+| Otto's Odd Jobs | Learn AI fundamentals, prompting, agents, automation and creative workflows by running a small odd-jobs business | https://briangooding.github.io/apps/ottos-odd-jobs/ | `ottos-odd-jobs/` |
 | Investor Research | Research a company or market with AI agents that cite sources, weigh both sides and learn from an investor's feedback | https://briangooding.github.io/apps/investor-research/ | `investor-research/` |
 
 **Why one repo:** a new app is just a new folder, so there's no repo to create and no Pages to turn on each time.
