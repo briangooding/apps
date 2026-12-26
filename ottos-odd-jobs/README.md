@@ -11,6 +11,8 @@ https://briangooding.github.io/apps/ottos-odd-jobs/
 
 - **Each job is a short lesson, then three tasks:** build a prompt, order the steps, sort jobs, spot a made-up fact, or pick an answer
 
+- **A fresh deal each game:** client names, amounts and sample text change when someone starts over
+
 - **Money comes from mastery:** good work gets paid, and every skill he has learned earns a little each day
 
 - **Repeat visits:** clients come back after 1, 3, 7 and 21 days with new questions, because recalling something after a gap makes it stick

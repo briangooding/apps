@@ -34,7 +34,7 @@ const street = mood => `<section class="street">${scene(S, mood)}<div class="til
 function shop() {
   if (!S.met) return welcome();
   const due = G.dueLessons(S, today()), next = G.nextLesson(S);
-  const lead = due[0] || (next && G.isOpen(S, next) ? next : null);
+  const first = due[0] || (next && G.isOpen(S, next) ? next : null), lead = first && G.lessonFor(S, first.id);
   const inc = income; income = 0;
   main.innerHTML = street("ok") + `<div class="page">
   ${saveOk ? "" : `<p class="note warn">This browser is not saving your game. Private browsing often causes this. Use Settings to download a backup.</p>`}
@@ -50,7 +50,7 @@ function shop() {
 const maxPay = (l, kind) => { const b = l.pay * G.PAY_SHARE[kind], w = Math.round(b) + Math.round(b * 0.25); return w + Math.round(w * S.premises * 0.1); };
 function nextDue() { const d = Object.values(S.lessons).filter(l => l.level).map(l => l.due).sort()[0]; return d ? `The next repeat visit is ${niceDay(d)}.` : ""; }
 function trackCard(t, open) {
-  const xs = G.LESSONS.filter(l => l.track === t.id), f = S.field[t.id], fo = G.fieldOpen(S, t.id), done = xs.filter(l => G.level(S, l.id)).length;
+  const xs = G.LESSONS.filter(l => l.track === t.id).map(l => G.lessonFor(S, l.id)), f = S.field[t.id], fo = G.fieldOpen(S, t.id), done = xs.filter(l => G.level(S, l.id)).length;
   return `<details class="track t-${t.id}"${open ? " open" : ""}><summary><span><b>${esc(t.name)}</b><span class="mute">${esc(t.goal)}</span></span><span class="count">${done} of 4</span></summary><ul>
   ${xs.map(l => { const lv = G.level(S, l.id), ok = G.isOpen(S, l), due = G.isDue(S, l.id, today());
     const inner = `<span><b>${esc(l.title)}</b><span class="mute">${!ok ? "Finish the job above first" : due ? "Client is back today" : lv ? `Next visit ${niceDay(S.lessons[l.id].due)}` : `${esc(l.client)}, up to ${usd(maxPay(l, "new"))}`}</span></span>${lv ? stars(lv) : ""}`;
@@ -68,7 +68,7 @@ function welcome() {
 /* ---------- a job: read, tasks, invoice ---------- */
 const shuffle = n => { const a = [...Array(n).keys()]; for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 function startJob(id) {
-  const lesson = G.lessonById[id];
+  const lesson = G.lessonFor(S, id);
   if (!lesson || !G.isOpen(S, lesson)) { location.hash = "#shop"; return; }
   if (!job || job.id !== id || job.stage === "done") {
     const kind = G.visitKind(S, id, today());

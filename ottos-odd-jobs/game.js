@@ -1,5 +1,5 @@
 /* The rules of the game. No screen code here, so the tests can run it. */
-import { TRACKS, FIELD } from "./content.js";
+import { TRACKS, FIELD, makeTracks } from "./content.js";
 
 export const MAX_LEVEL = 4;
 export const LEVELS = ["New", "Learned", "Practiced", "Solid", "Mastered"];
@@ -23,6 +23,12 @@ export const EXTRAS = [
   { id: "robot", name: "Robot helper", cost: 900, text: "Carries boxes. Asks before it pays for anything." },
 ];
 export const LESSONS = TRACKS.flatMap(t => t.lessons.map((l, n) => ({ ...l, track: t.id, n })));
+/* The same lesson as this save tells it: its own names and numbers. */
+let dealt = { seed: 0, byId: Object.fromEntries(LESSONS.map(l => [l.id, l])) };
+export function lessonFor(s, id) {
+  if (dealt.seed !== s.seed) dealt = { seed: s.seed, byId: Object.fromEntries(makeTracks(s.seed).flatMap(t => t.lessons.map((l, n) => [l.id, { ...l, track: t.id, n }]))) };
+  return dealt.byId[id];
+}
 export const lessonById = Object.fromEntries(LESSONS.map(l => [l.id, l]));
 
 export const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -30,15 +36,15 @@ const toUTC = k => { const [y, m, d] = k.split("-").map(Number); return Date.UTC
 export const daysBetween = (a, b) => Math.round((toUTC(b) - toUTC(a)) / 864e5);
 export const addDays = (k, n) => new Date(toUTC(k) + n * 864e5).toISOString().slice(0, 10);
 
-export const fresh = today => ({ v: 1, name: "Otto", met: false, cash: 0, earned: 0, premises: 0, extras: [], lessons: {}, field: {}, days: {}, log: [], paidTo: today });
+export const fresh = (today, seed = 1 + Math.floor(Math.random() * 1e9)) => ({ v: 1, seed, name: "Otto", met: false, cash: 0, earned: 0, premises: 0, extras: [], lessons: {}, field: {}, days: {}, log: [], paidTo: today });
 
 const num = (x, d = 0) => (Number.isFinite(x) && x >= 0 ? x : d);
 const isDay = s => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
 /* Rebuilds a save from storage or a backup file, keeping only what the game understands. */
 export function clean(raw, today) {
-  const s = fresh(today);
+  const s = fresh(today, 0);
   if (!raw || typeof raw !== "object" || raw.v !== 1) return null;
-  s.name = cleanName(raw.name); s.met = !!raw.met;
+  s.seed = Math.floor(num(raw.seed)); s.name = cleanName(raw.name); s.met = !!raw.met;
   s.cash = num(raw.cash); s.earned = num(raw.earned);
   s.premises = Math.min(Math.floor(num(raw.premises)), PREMISES.length - 1);
   s.extras = EXTRAS.map(e => e.id).filter(id => Array.isArray(raw.extras) && raw.extras.includes(id));
@@ -95,7 +101,7 @@ export function pickTasks(lesson, kind, rnd = Math.random) {
 
 /* scores: one number per task. 1 = right first time, 0.5 = right on the second try, 0 = shown the answer. */
 export function finishJob(s, id, kind, scores, today) {
-  const l = lessonById[id], score = scores.reduce((a, b) => a + b, 0) / scores.length;
+  const l = lessonFor(s, id), score = scores.reduce((a, b) => a + b, 0) / scores.length;
   const r = s.lessons[id] || (s.lessons[id] = { level: 0, due: today, plays: 0, right: 0, asked: 0 });
   const before = r.level, passed = score >= PASS;
   r.plays++; r.asked += scores.length; r.right += scores.filter(x => x === 1).length;
