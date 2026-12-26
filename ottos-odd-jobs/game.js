@@ -55,6 +55,15 @@ export function clean(raw, today) {
   s.paidTo = isDay(raw.paidTo) ? raw.paidTo : today;
   return s;
 }
+/* A seal on every save, so a hand-edited one is refused. It stops casual cheating only:
+   the code is public, so someone who reads it can still forge a seal. */
+const sealOf = data => { let a = 0x811c9dc5, b = 0x01000193; for (const c of "odd-jobs|" + JSON.stringify(data)) { const n = c.codePointAt(0); a = Math.imul(a ^ n, 16777619) >>> 0; b = Math.imul(b ^ n, 2246822519) >>> 0; } return a.toString(36) + "-" + b.toString(36); };
+export const pack = s => ({ ...s, seal: sealOf(s) });
+export function unpack(raw, today) {
+  if (!raw || typeof raw !== "object") return null;
+  const { seal, ...data } = raw;
+  return seal === sealOf(data) ? clean(data, today) : null;
+}
 export const cleanName = n => String(n || "").replace(/[<>&"]/g, "").trim().slice(0, 12) || "Otto";
 
 export const level = (s, id) => (s.lessons[id] ? s.lessons[id].level : 0);

@@ -39,6 +39,8 @@ On a phone, tap Share, then **Add to Home Screen**. It also works offline after 
 
 The game is saved only in the browser. Use **Settings > Download backup** to keep a copy or move to another device.
 
+Each save carries a seal, so a backup with edited cash is refused. This stops casual cheating only: the game runs entirely in the browser and its code is public.
+
 ## Run locally
 ```bash
 python3 -m http.server 8000

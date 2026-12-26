@@ -71,3 +71,11 @@ test("saves survive a round trip and bad ones are refused or repaired", () => {
   const b = G.clean({ v: 1, name: "<img src=x>", cash: "lots", premises: 99, extras: ["cat", "yacht"], lessons: { "basics-1": { level: 77 } }, log: [null] }, D);
   assert.equal(b.cash, 0); assert.equal(b.premises, 4); assert.deepEqual(b.extras, ["cat"]); assert.equal(b.lessons["basics-1"].level, 4); assert.ok(!/[<>]/.test(b.name));
 });
+test("an edited backup is refused", () => {
+  const s = G.fresh(D); G.finishJob(s, "basics-1", "new", perfect, D);
+  const file = JSON.parse(JSON.stringify(G.pack(s), null, 4));
+  assert.deepEqual(G.unpack(file, D), s);
+  assert.equal(G.unpack({ ...file, cash: 999999 }, D), null);
+  assert.equal(G.unpack(s, D), null);
+  assert.equal(G.unpack(null, D), null);
+});

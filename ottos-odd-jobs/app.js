@@ -2,7 +2,7 @@ import { TRACKS, FIELD } from "./content.js";
 import * as G from "./game.js";
 import { scene, portrait } from "./scene.js";
 
-const KEY = "ooj-save", $ = id => document.getElementById(id), main = $("main");
+const KEY = "ooj-save2", OLD_KEY = "ooj-save", $ = id => document.getElementById(id), main = $("main");
 const raw = x => String(x).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 /* Lessons call him Otto; show the name the player chose. Never used on the player’s own text. */
 const esc = x => raw(S && !S.name.includes("Otto") ? String(x).replace(/Otto/g, S.name) : x);
@@ -15,9 +15,14 @@ const today = () => G.dayKey();
 const say = t => { $("live").textContent = ""; setTimeout(() => { $("live").textContent = t; }, 50); };
 
 let S = null, saveOk = true, income = 0, job = null;
-try { S = G.clean(JSON.parse(localStorage.getItem(KEY)), today()); } catch (_) {}
+try {
+  const now = localStorage.getItem(KEY);
+  /* Games saved before seals existed are carried over once. A save that fails the seal is set aside, not lost. */
+  if (now === null) S = G.clean(JSON.parse(localStorage.getItem(OLD_KEY)), today());
+  else { try { S = G.unpack(JSON.parse(now), today()); } catch (_) {} if (!S) localStorage.setItem(KEY + "-refused", now); }
+} catch (_) {}
 if (!S) S = G.fresh(today());
-function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); saveOk = true; } catch (_) { saveOk = false; } }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(G.pack(S))); localStorage.removeItem(OLD_KEY); saveOk = true; } catch (_) { saveOk = false; } }
 function newDay() { const n = G.collect(S, today()); if (n) income = n; save(); }
 
 /* ---------- shared pieces ---------- */
@@ -199,8 +204,8 @@ function settings() {
   <h2>Start over</h2><p>This deletes the shop, the cash and all mastery in this browser.</p><button class="btn danger" id="wipe">Delete this game</button><p id="msg" role="status"></p></div>`;
   const msg = t => { $("msg").textContent = t; };
   $("nameform").onsubmit = e => { e.preventDefault(); S.name = G.cleanName($("nm").value); $("nm").value = S.name; save(); msg("Name saved."); };
-  $("dl").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 1)], { type: "application/json" })); a.download = `ottos-odd-jobs-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); msg("Backup downloaded."); };
-  $("up").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; let s = null; try { s = G.clean(JSON.parse(await f.text()), today()); } catch (_) {} if (!s) return msg("That file is not a backup from this game. Nothing changed."); if (!confirm("Replace the game in this browser with the backup?")) return; S = s; job = null; save(); settings(); $("msg").textContent = "Backup restored."; };
+  $("dl").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(G.pack(S), null, 1)], { type: "application/json" })); a.download = `ottos-odd-jobs-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); msg("Backup downloaded."); };
+  $("up").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; let s = null; try { s = G.unpack(JSON.parse(await f.text()), today()); } catch (_) {} if (!s) return msg("That file was edited or is not a backup from this game. Nothing changed."); if (!confirm("Replace the game in this browser with the backup?")) return; S = s; job = null; save(); settings(); $("msg").textContent = "Backup restored."; };
   $("wipe").onclick = () => { if (!confirm("Delete this game? This can’t be undone.")) return; S = G.fresh(today()); job = null; save(); location.hash = "#shop"; };
 }
 
@@ -217,7 +222,7 @@ function route() {
 addEventListener("hashchange", route);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && S.paidTo !== today() && !/^#(job|field)/.test(location.hash)) route(); });
 /* Another tab saved: take its copy so the two never overwrite each other. */
-addEventListener("storage", e => { if (e.key !== KEY || !e.newValue) return; try { S = G.clean(JSON.parse(e.newValue), today()) || S; } catch (_) {} if (!/^#(job|field)/.test(location.hash)) route(); });
+addEventListener("storage", e => { if (e.key !== KEY || !e.newValue) return; try { S = G.unpack(JSON.parse(e.newValue), today()) || S; } catch (_) {} if (!/^#(job|field)/.test(location.hash)) route(); });
 const tb = $("theme"), root = document.documentElement, label = () => { const n = root.dataset.theme === "light" ? "Dark" : "Light"; tb.textContent = n; tb.setAttribute("aria-label", n + " mode"); };
 tb.onclick = () => { root.dataset.theme = root.dataset.theme === "light" ? "dark" : "light"; try { localStorage.setItem("ooj-theme", root.dataset.theme); } catch (_) {} label(); };
 label(); route();
