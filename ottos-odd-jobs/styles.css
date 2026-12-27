@@ -2,9 +2,9 @@
 @font-face{font-family:Bungee;src:url(fonts/bungee.woff2) format("woff2");font-display:swap}
 @font-face{font-family:Atkinson;src:url(fonts/atkinson.woff2) format("woff2");font-display:swap}
 @font-face{font-family:Atkinson;font-weight:700;src:url(fonts/atkinson-bold.woff2) format("woff2");font-display:swap}
-:root{--bg:#fff;--ink:#17204a;--mute:#545c82;--line:#cdd4ea;--tint:#eef2fc;--blue:#1b3fae;--on-blue:#fff;--yellow:#ffc928;--red:#d23a2b;--good:#0c6b43;--good-bg:#e2f5ea;--oops:#8f3a06;--oops-bg:#fff0dc;color-scheme:light;
+:root{--bg:#fff;--ink:#17204a;--mute:#545c82;--line:#cdd4ea;--tint:#eef2fc;--blue:#1b3fae;--on-blue:#fff;--yellow:#ffc928;--red:#d23a2b;--good:#0c6b43;--good-bg:#e2f5ea;--oops:#8f3a06;--oops-bg:#fff0dc;--why:#007a2f;--ans:#1b3fae;color-scheme:light;
 --sky:#a9d8f5;--sun:#fff3b8;--far:#8cc2e6;--ground:#6e7899;--curb:#4c5578;--wall:#f7e3b0;--trim:#17204a;--glass:#d8effb;--inside:#4c5578;--wood:#b9773c;--woodl:#83501f;--signc:#1b3fae;--lamp:#ffc928;--door:#0f7a5a;--far-o:1}
-:root[data-theme=dark]{--bg:#10142b;--ink:#eceffc;--mute:#adb5d8;--line:#39406a;--tint:#1b2142;--blue:#9db6ff;--on-blue:#10142b;--good:#7fdcae;--good-bg:#153528;--oops:#ffc48a;--oops-bg:#3b2614;color-scheme:dark;
+:root[data-theme=dark]{--bg:#10142b;--ink:#eceffc;--mute:#adb5d8;--line:#39406a;--tint:#1b2142;--blue:#9db6ff;--on-blue:#10142b;--good:#7fdcae;--good-bg:#153528;--oops:#ffc48a;--oops-bg:#3b2614;--why:#5fe08a;--ans:#ffd84d;color-scheme:dark;
 --sky:#1c2453;--sun:#f3f0d8;--far:#28316a;--ground:#2b3154;--curb:#454d7c;--wall:#c9a96c;--trim:#0b0e20;--glass:#ffe08a;--inside:#ffd76e;--signc:#2748b8}
 .t-basics{--t:#1b3fae}.t-prompts{--t:#d23a2b}.t-agents{--t:#0f7a5a}.t-automation{--t:#b26a00}.t-creative{--t:#8a2fa0}
 [data-theme=dark] .t-basics{--t:#8eaaff}[data-theme=dark] .t-prompts{--t:#ff9285}[data-theme=dark] .t-agents{--t:#62d3ab}[data-theme=dark] .t-automation{--t:#ffc052}[data-theme=dark] .t-creative{--t:#e19df2}
@@ -92,6 +92,10 @@ progress::-webkit-progress-bar{background:var(--tint)}progress::-webkit-progress
 .paper{gap:4px;padding:14px;background:var(--tint);border-radius:8px}
 .prompt{border:2px dashed var(--mute);border-radius:8px;padding:14px 16px;margin-bottom:22px}.prompt p{margin:6px 0 0}
 .orderlist{padding-left:30px;margin:18px 0}.orderlist li{margin-bottom:10px;padding-left:6px}.orderlist li::marker{font-weight:700}.orderlist .empty{color:var(--mute);border-bottom:2px dashed var(--line);min-height:44px;padding-top:8px}
+/* teaching page before an ordering task: green = why, blue or yellow = the answer */
+.parts{list-style:none;margin:18px 0;padding:0}.parts li{margin-bottom:20px}.parts p{margin:2px 0 0}
+.orderlist li:has(.why){margin-bottom:22px}.why{color:var(--why);margin:.3em 0 0}.answer b{color:var(--ans)}
+.fold h2{margin-top:32px}.fold[open]{border-bottom:2px solid var(--line);margin-bottom:22px;padding-bottom:8px}
 .sorts{margin:22px 0}.sort{padding:14px 0;border-top:2px solid var(--line)}.sort p{margin-bottom:10px}
 .bins{display:flex;flex-wrap:wrap;gap:8px}.bin{flex:1 1 120px;font:inherit;font-size:16px;min-height:46px;padding:8px 10px;border:2px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);cursor:pointer}.bin:disabled{cursor:default}.bin:disabled:not(.right):not(.wrong){color:var(--mute)}
 .fb{border-radius:8px;padding:14px 18px;margin:0 0 22px;scroll-margin-bottom:90px}.fb p{margin:4px 0 0}.fb.good{background:var(--good-bg);color:var(--good)}.fb.oops{background:var(--oops-bg);color:var(--oops)}

@@ -2,6 +2,7 @@ import { TRACKS, FIELD } from "./content.js";
 import * as G from "./game.js";
 import { scene, portrait } from "./scene.js";
 
+const VERSION = "1.0.3";
 const KEY = "ooj-save2", OLD_KEY = "ooj-save", $ = id => document.getElementById(id), main = $("main");
 const raw = x => String(x).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 /* Lessons call him Otto; show the name the player chose. Never used on the player’s own text. */
@@ -77,7 +78,9 @@ function startJob(id) {
   }
   drawJob();
 }
-function setTask() { const k = job.tasks[job.i], n = (k.o || k.s || k.i).length; let ord = k.t === "sort" ? [...Array(n).keys()] : shuffle(n); if (k.t === "order" && ord.every((x, i) => x === i)) ord.reverse(); if (k.t === "spot") ord = [...Array(n).keys()]; job.ord = ord; job.a = k.t === "pick" ? null : []; job.tries = 0; job.fb = null; job.out = new Set(); }
+function setTask() { const k = job.tasks[job.i], n = (k.o || k.s || k.i).length; let ord = k.t === "sort" ? [...Array(n).keys()] : shuffle(n); if (k.t === "order" && ord.every((x, i) => x === i)) ord.reverse(); if (k.t === "spot") ord = [...Array(n).keys()]; job.ord = ord; job.a = k.t === "pick" ? null : []; job.tries = 0; job.fb = null; job.out = new Set();
+  /* An ordering task is taught first on a new job. Repeat visits start with the question, because recalling is the point; the page stays one tap away. */
+  job.teach = !!k.learn && job.kind === "new"; job.peek = false; }
 function drawJob(focus = true) {
   const l = job.lesson, steps = job.tasks.length, at = job.stage === "read" ? 0 : job.stage === "done" ? steps : job.i;
   if (job.stage === "done") return invoice();
@@ -89,9 +92,20 @@ const readView = l => `<h1>${esc(l.title)}</h1><div class="client"><blockquote>$
   ${l.read.map(([h, p, ex]) => `<section class="card"><h2>${esc(h)}</h2><p>${esc(p)}</p>${ex ? `<p class="eg">${esc(ex)}</p>` : ""}</section>`).join("")}
   <button class="btn" data-act="begin">${G.level(S, l.id) ? "Back to the work" : "Start the work"}</button>`;
 
+const whyList = xs => xs.map(([a, b]) => `<li><b>${esc(a)}</b><p class="why">${esc(b)}</p></li>`).join("");
+const learnBody = n => `${n.idea.map(p => `<p>${esc(p)}</p>`).join("")}
+  <h2>What each part does</h2><p class="mute">These are mixed up on purpose. Notice what each one needs before it can happen.</p>
+  <ul class="parts">${n.parts.map(([a, b]) => `<li><b>${esc(a)}</b><p>${esc(b)}</p></li>`).join("")}</ul>
+  <h2>The same idea in everyday life</h2><p>${esc(n.eg[0])}, in the right order:</p>
+  <ol class="orderlist">${whyList(n.eg.slice(1))}</ol>
+  <h2>How to work out the order</h2><p>For each step, ask yourself:</p><p class="eg">${esc(n.ask)}</p>`;
+const learnView = k => `<p class="mute">Before task ${job.i + 1} of ${job.tasks.length}</p><h1>${esc(k.learn.title)}</h1>${learnBody(k.learn)}
+  <button class="btn" data-act="ready">Try it yourself</button>`;
 function taskView() {
   const k = job.tasks[job.i], end = job.fb && job.fb.end;
+  if (job.teach) return learnView(k);
   return `<p class="mute">Task ${job.i + 1} of ${job.tasks.length}${job.kind === "practice" ? ". Practice, unpaid" : ""}</p><h1>${esc(k.q)}</h1>${k.ctx ? `<p class="eg">${esc(k.ctx)}</p>` : ""}
+  ${k.learn ? `<details class="fold" id="peek"${job.peek ? " open" : ""}><summary>${job.kind === "new" ? "Read the explanation again" : "Need a reminder? Read the explanation"}</summary>${learnBody(k.learn)}</details>` : ""}
   ${{ pick: pickView, multi: multiView, build: multiView, spot: multiView, order: orderView, sort: sortView }[k.t](k, end)}
   <div id="fb">${feedback(k)}</div>
   ${end ? `<button class="btn" data-act="next">${job.i + 1 < job.tasks.length ? "Next task" : "Hand it over"}</button>` : `<button class="btn" data-act="check"${ready(k) ? "" : " disabled"}>Check my work</button>`}`;
@@ -112,7 +126,7 @@ function multiView(k, end) {
     return `<button class="opt check ${state(on, r, end)}" data-multi="${i}" aria-pressed="${on}"${end ? " disabled" : ""}>${esc(k.o[i][0])}${!end ? "" : label ? (r ? `<em>${on ? label[0] : label[1]}</em>` : on ? `<em>${label[2]}</em>` : "") : tag(on, r, end)}</button>`; }).join("")}</div>
   ${k.t === "build" ? `<div class="prompt" aria-live="polite"><b>Your prompt</b><p>${chosen.length ? chosen.map(i => esc(k.o[i][0])).join("<br>") : "Choose lines to build it."}</p></div>` : ""}`;
 }
-const orderView = (k, end) => (end ? `<ol class="orderlist">${k.s.map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : `
+const orderView = (k, end) => (end ? `<ol class="orderlist answer">${whyList(k.s.map((x, i) => [x, k.learn.why[i]]))}</ol>` : `
   <p class="mute">Tap the steps in order. Tap a placed step to take it back.</p>
   <ol class="orderlist">${k.s.map((_, n) => { const i = job.a[n]; return i === undefined ? `<li class="empty">${n === job.a.length ? "Next step goes here" : ""}</li>` : `<li><button class="opt on" data-unorder="${n}">${esc(k.s[i])}</button></li>`; }).join("")}</ol>
   <div class="opts">${job.ord.filter(i => !job.a.includes(i)).map(i => `<button class="opt" data-order="${i}">${esc(k.s[i])}</button>`).join("")}</div>`);
@@ -133,6 +147,7 @@ main.addEventListener("click", e => {
   if (d.buy) { if (G.buy(S, d.buy, today())) { save(); upgrades(); scrollTo(0, 0); say("Bought."); } return; }
   if (!job) return;
   if (d.act === "begin") { job.stage = "task"; if (!job.ord) setTask(); drawJob(); }
+  else if (d.act === "ready") { job.teach = false; drawJob(); }
   else if (d.act === "check") check();
   else if (d.act === "next") { if (++job.i < job.tasks.length) { setTask(); drawJob(); } else { job.res = G.finishJob(S, job.id, job.kind, job.scores, today()); job.stage = "done"; save(); invoice(); } }
   else if (d.pick) { touch(); job.a = +d.pick; redraw(`[data-pick="${d.pick}"]`); }
@@ -141,6 +156,8 @@ main.addEventListener("click", e => {
   else if (d.order) { touch(); job.a.push(+d.order); redraw('[data-order],[data-act="check"]'); }
   else if (d.unorder) { touch(); job.a.splice(+d.unorder, 1); redraw("[data-order]"); }
 });
+
+main.addEventListener("toggle", e => { if (job && e.target.id === "peek") job.peek = e.target.open; }, true);
 
 function invoice() {
   const r = job.res, l = job.lesson, up = r.after > r.before, down = r.after < r.before;
@@ -201,7 +218,7 @@ function settings() {
   <form id="nameform"><label for="nm">Name on the sign</label><div class="row"><input id="nm" maxlength="12" value="${raw(S.name)}" autocomplete="off"><button class="btn">Save name</button></div></form>
   <h2>Your saved game</h2><p>The game is saved only in this browser. Download a backup to move it to another device or to be safe.</p>
   <div class="row"><button class="btn" id="dl">Download backup</button><label class="btn alt file">Restore backup<input type="file" id="up" accept="application/json,.json"></label></div>
-  <h2>Start over</h2><p>This deletes the shop, the cash and all mastery in this browser.</p><button class="btn danger" id="wipe">Delete this game</button><p id="msg" role="status"></p></div>`;
+  <h2>Start over</h2><p>This deletes the shop, the cash and all mastery in this browser.</p><button class="btn danger" id="wipe">Delete this game</button><p id="msg" role="status"></p><p class="mute">Version ${VERSION}</p></div>`;
   const msg = t => { $("msg").textContent = t; };
   $("nameform").onsubmit = e => { e.preventDefault(); S.name = G.cleanName($("nm").value); $("nm").value = S.name; save(); msg("Name saved."); };
   $("dl").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(G.pack(S), null, 1)], { type: "application/json" })); a.download = `ottos-odd-jobs-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); msg("Backup downloaded."); };

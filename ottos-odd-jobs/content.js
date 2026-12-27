@@ -4,7 +4,7 @@
      pick  o[0] is the right answer (options are shuffled on screen)
      multi o = [text, belongs?]      build = same, but the choices assemble into a prompt
      spot  o = [line, has a problem?]
-     order s = steps in the right order
+     order s = steps in the right order. Its teaching page lives in LEARN below
      sort  b = bins, i = [text, bin number]
    h = hint after a first miss, w = why (always shown at the end). */
 
@@ -41,6 +41,103 @@ const NAMES = {
 const swap = (x, from, to) => (typeof x === "string" ? x.replace(new RegExp(`(?<![A-Za-z])${from.replace(".", "\\.")}(?![A-Za-z])`, "g"), to)
   : Array.isArray(x) ? x.map(y => swap(y, from, to))
   : x && typeof x === "object" ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, swap(v, from, to)])) : x);
+
+/* Taught right before each ordering task, keyed by lesson id. The task must be answerable from this alone.
+   idea  = what this is and why the order matters
+   parts = what each step does and what it needs first. NOT in the right order, and the screen says so
+   eg    = the same shape in a different, everyday setting: [title, [step, why], ...] in the right order
+   ask   = the question that settles the order
+   why   = one reason per step of the task itself, in the right order. Shown with the answer */
+const LEARN = {
+  "prompts-2": {
+    title: "How a few-shot prompt is laid out",
+    idea: ["A few-shot prompt is one message that holds a few finished samples and then a new case for the AI to do the same way.", "Order matters because each part explains the part after it. Samples with no introduction are just text, so the AI has to guess whether to copy them, edit them or comment on them. An AI can often cope with another order, but this layout leaves the least to guess."],
+    parts: [["The request", "Names the one thing you want back now. It points at everything else, so everything else has to be there already."], ["The samples", "Show the style. They need a line before them that says what they are samples of."], ["The job", "Says what kind of thing is being written. It needs nothing before it."], ["The new case", "The facts for this one card. It is kept apart from the samples so the facts don’t get mixed."]],
+    eg: ["Teaching a new baker to write cake labels", ["Tell her: “You’ll be writing our cake labels”", "Now she knows what to look for in whatever you show her next."], ["Show her three finished labels", "She sees the length and tone, which are hard to describe in words."], ["Hand her the notes on today’s cake", "She already knows the style, so she reads the notes as facts to fit into it."], ["Say: “Write one label for this cake”", "It comes last, so it is clear which cake you mean and what to do now."]],
+    ask: "What would a reader have to know already for this part to make sense?",
+    why: ["Everything after this is read with the job in mind.", "The job says what these are samples of, so the AI copies the style and doesn’t edit them.", "The style is set, so these facts are read as the new record and not as one more sample.", "All the pieces are in place, and the last line says exactly what to produce."],
+  },
+  "prompts-3": {
+    title: "How a prompt chain works",
+    idea: ["A prompt chain splits one big request into several small ones. The result of each step becomes the material for the next step.", "Order matters because mistakes travel forward. If a date is wrong at the start, the schedule is wrong, and so is the invitation made from it. You want to catch the mistake while it is in one place, not three."],
+    parts: [["Writing for guests", "Uses finished times and places. It can’t be right until the plan is right."], ["Collecting the facts", "Pulls the useful details out of a messy pile. It needs only the pile."], ["Building the plan", "Arranges facts into a schedule or a budget. It needs facts you trust."], ["Checking", "Compares a list with the original. It needs a list to compare, and it helps most before anything is built on that list."]],
+    eg: ["Moving to a new apartment", ["Count every box and piece of furniture", "Every later choice depends on how much there is."], ["Walk through the rooms again with the list", "A missed wardrobe costs a minute to add now, and a second truck later."], ["Book a truck that fits the list", "The size comes from a count you have checked."], ["Tell your friends what time to come", "The time comes from the booking, so there is nothing to send twice."]],
+    ask: "Which step’s result does this step use?",
+    why: ["The other three steps all use these facts, so they have to exist first.", "This is the cheapest moment to fix a wrong date, because nothing has been built from it yet.", "It uses the checked list, so the numbers can be trusted.", "It uses the schedule. Guests see this one, so it comes after everything it depends on."],
+  },
+  "prompts-4": {
+    title: "How to test a prompt",
+    idea: ["Testing a prompt means running it on a set of real examples and scoring every reply against the same checklist. People who build with AI call this an eval, short for evaluation.", "Order matters because it is easy to fool yourself. If you read the replies first, a well-written one can persuade you that it is good. A checklist written beforehand can’t be swayed that way."],
+    parts: [["Changing the prompt", "Tries to fix a failure you have seen. It needs a first set of scores, or there is nothing to compare with."], ["The checklist", "Says what a good reply must do. It needs only your own judgment, before any reply can influence it."], ["Running and marking", "Gives each reply a pass or a fail. It needs both a checklist and examples."], ["The examples", "Real cases to try, including strange ones. Knowing what “good” means helps you choose cases that will really test it."]],
+    eg: ["Improving a cookie recipe", ["Decide what you want: crisp edge, soft middle", "Otherwise, whatever comes out of the oven starts to seem fine."], ["Choose three ovens, including the old uneven one", "A recipe that works only in a perfect oven isn’t finished."], ["Bake in all three and score each batch", "Now you have a starting score to beat."], ["Change only the sugar and bake in the same ovens", "One change, same ovens. If the score moves, the sugar did it."]],
+    ask: "Could I do this step fairly if the other one hadn’t happened yet?",
+    why: ["Your standard is set before any reply can influence it.", "You know what you are testing for, so you can pick cases likely to break it.", "You have the checklist and the essays, so every reply is judged the same way. This is your starting score.", "You can compare with the starting score. Same essays and one change means you know what caused the difference."],
+  },
+  "agents-1": {
+    title: "How an agent works through a job",
+    idea: ["An agent is a language model that has been given a goal and some tools, such as web search or a way to read files. It works in a loop: it does one small thing, sees what happened, and uses that to decide what to do next.", "Order matters because the agent can’t know the whole path at the start. Looking at each result is how it finds out that a guess was wrong. If it skipped the look, it would carry on with the wrong guess."],
+    parts: [["Looking at the result", "Reads what the tool gave back. There has to be a result to read."], ["Choosing a step", "Picks one action that could move toward the goal. It needs a goal to move toward."], ["Deciding whether to stop", "Compares what was found with the goal. If the goal isn’t met, the loop goes around again."], ["Using a tool", "Carries out the action: a search, or opening a file. It needs a choice about which tool and what for."], ["The goal", "Says what finished means. It is given once, at the start."]],
+    eg: ["A plumber finding a leak", ["Hears the goal: stop the drip under the sink", "Without it, there is no way to know what to check or when to leave."], ["Decides to check the joint first", "It is the most likely cause, so it is a sensible first guess."], ["Dries the joint with a cloth and runs the water", "This is the action. It tests the guess."], ["Sees that the joint stays dry", "Now the first guess is known to be wrong."], ["Isn’t done, so chooses again: the pipe above it", "The new choice is better because it uses what was just learned."]],
+    ask: "What does the agent need to have in hand before it can do this?",
+    why: ["Every choice that follows is measured against the goal.", "With a goal, it can pick the action most likely to help.", "The choice says which tool to use and what to use it for.", "The tool has given something back, and reading it shows whether the step helped.", "Only now does it know enough to finish or to go around again with a better choice."],
+  },
+  "agents-4": {
+    title: "How to supervise a long job",
+    idea: ["When an agent works for hours without you, a small misunderstanding at the start can spoil everything after it. So you add checkpoints: planned moments where the agent stops and a person looks.", "Order matters because a mistake gets more expensive the later you find it. In a plan, it is one line to fix. After a night of bookings, it is a night of cancellations."],
+    parts: [["Checking the evidence", "A person looks at real results, such as confirmation numbers. There has to be some finished work to look at."], ["The plan", "The agent writes what it is going to do. Nothing has been done yet, so changes are free."], ["Finishing the rest", "The long, unwatched part. It is safest once both the plan and a sample of the work have been checked."], ["The first part, then a pause", "A small piece of real work. It shows whether the agent carries out the plan the way you meant it."], ["Correcting the plan", "A person fixes misunderstandings. It needs a written plan to read."]],
+    eg: ["Having your house painted while you’re at work", ["The painter lists each room and its color", "You can see what he understood before a can is opened."], ["You read it and correct the kitchen color", "A pencil mark now saves repainting a kitchen."], ["He paints one wall and stops", "It is a small test of the real thing."], ["You look at the wall in daylight", "A color on paper can surprise you on a wall."], ["He paints the rest", "The plan and the sample are both approved, so he can work alone."]],
+    ask: "If something is wrong, how much work would be wasted by the time I notice?",
+    why: ["Nothing has been booked, so any mistake here costs nothing.", "The wrong lake is one line to change. No work has been built on it.", "The plan is right, so now test how it is carried out, on a small piece.", "There are real results to check, and only one part to redo if they are wrong.", "The plan and the first results are both checked, so a long run without Bo is a fair risk."],
+  },
+  "automation-1": {
+    title: "How to start an automation",
+    idea: ["Automating a task means a tool does the steps for you. The tool does exactly what you set up, including steps that were never useful.", "Order matters because each stage makes the next one smaller. Understand the task, make it shorter, then automate what is left. If you automate first, you spend time building steps you later throw away."],
+    parts: [["Removing steps", "Cuts what nobody uses. You need the full list of steps before you can see what to cut."], ["Watching it work", "Shows the odd cases you forgot. It needs something running on real work."], ["Doing it by hand and writing it down", "Shows what really happens, including small decisions you make without noticing. It needs nothing first."], ["Automating one clear part", "Hands a simple, rule-based piece to a tool. It is easier when the list is already short."]],
+    eg: ["Setting up a repeating grocery order", ["Shop as usual and write down everything you do", "You find out that you copy the list twice."], ["Drop the second copy of the list", "It was only a habit, and now you don’t have to build it."], ["Put milk, rice and eggs on automatic order", "They are the same every week, so there is nothing to decide."], ["Check the first few deliveries before adding more", "If the wrong milk arrives, there is only one place to look."]],
+    ask: "Would doing this later mean building something I’d throw away?",
+    why: ["You can’t improve or automate a task until you can see all of it.", "The list shows what is useless. Cutting it now means you never have to build it.", "What is left is short and needed. The clearest part has the fewest surprises.", "Real orders bring odd cases. With one small part running, the cause is easy to find."],
+  },
+  "automation-2": {
+    title: "How the steps of an automation fit together",
+    idea: ["An automation is a line of steps. The first one, the trigger, is the event that starts it. Each step then takes what the last one passed on, does one thing, and passes the result along.", "Order matters for two reasons. A step can use only what earlier steps have produced. And if a step fails, the steps after it usually don’t run, so you save anything important before a step that might fail."],
+    parts: [["Drafting with AI", "Writes a reply from the person’s details. It can fail or be slow, so it goes after anything you can’t afford to lose."], ["Saving the record", "Adds the person to the sheet. It wants tidy details, because whatever arrives is what gets stored."], ["A person’s check", "Reads the draft and sends it. It needs a draft, and nothing should go out before it."], ["The trigger", "The event that starts everything. No details exist until it happens."], ["Cleaning", "Fixes spaces and capitals in the name and email. It helps every step that comes after it."]],
+    eg: ["A library handling book requests", ["A request slip lands in the tray", "Nothing can start without a request."], ["The librarian fixes the spelling of the title", "From here on, everyone works with the right title."], ["She writes it in the logbook", "Now the request is safe, whatever happens next."], ["An assistant drafts a note to the reader", "If the assistant is out today, the logbook still has the request."], ["She reads the note, then sends it", "A mistake is caught before the reader sees it."]],
+    ask: "What does this step use, and what would be lost if it failed?",
+    why: ["This is the event that brings in the details. No other step has anything to work with until it happens.", "The sheet and the reply both use the name and email, so fixing them here fixes both.", "The details are tidy, and saving them now keeps the student’s inquiry even if the AI step fails.", "It uses the clean name. It is the step most likely to go wrong, and by now nothing can be lost.", "There is a draft to read, and a person sees it before the student does."],
+  },
+  "automation-4": {
+    title: "What to do when an automation breaks",
+    idea: ["A broken automation is different from a broken lamp. It may still be running, and repeating its mistake on real people every few minutes.", "Order matters because finding the cause takes time, and harm keeps adding up while you look. So you stop it first, and only then investigate. The same care applies at the end: a fix is a guess until you have seen it work."],
+    parts: [["Fixing and testing", "Repairs the step and tries it on one item. You need to know which step failed."], ["Switching it back on", "Returns it to real work. It needs a fix that has passed a test."], ["Reading the log", "The log is the record of each run: what ran, when, and what went wrong. It tells you which step failed, and it can take a while."], ["Switching it off", "Stops new mistakes. You don’t need to know the cause to do it."]],
+    eg: ["A washing machine that floods the kitchen", ["Shut off the water", "The floor stops getting worse while you think."], ["Find where the water was coming from", "Now there is time to look properly, and you don’t replace the wrong part."], ["Replace the hose and run one short, empty wash", "If it still leaks, it leaks a little, and no clothes are inside."], ["Do a normal load and stay in the room", "A full load is a harder test, so you want to be there for it."]],
+    ask: "Is anything still getting worse while I do this?",
+    why: ["No more customers are affected, so you can take your time with the rest.", "The harm has stopped. The log shows which step failed, so you don’t have to guess.", "You know what to fix. If the fix is wrong, one test invoice is all it touches.", "The fix passed a small test. Real work is a bigger one, so watch it once."],
+  },
+  "creative-1": {
+    title: "How to brainstorm with an AI and stay original",
+    idea: ["An AI can give you many ideas in seconds, but its first ones are usually the common ones. A good session uses the AI for quantity and you for direction.", "Order matters because of how minds work. Once you have seen someone else’s ideas, yours tend to drift toward them. Psychologists call this fixation. You can’t unsee a list, so the order can’t be fixed afterward."],
+    parts: [["Choosing favorites", "You mark the ones with a spark and say why. It needs a full list to choose from."], ["Asking for variations", "Explores close to what you liked. The AI needs your choices and your reasons."], ["Your own ideas", "Whatever is in your head right now. They are only purely yours before you see any others."], ["Asking the AI for many", "Gives you a long list. A strange limit pushes it past the common answers."]],
+    eg: ["Naming a short story", ["Write three titles yourself", "They come from what the story means to you."], ["Ask friends for ten more, using no word from the story", "The rule keeps them away from the obvious titles."], ["Circle three and say what you like in each", "“It sounds unfinished” tells them far more than “I like it.”"], ["Ask for more titles that sound unfinished", "Now they are working in your direction."]],
+    ask: "Would I still be able to do this properly after seeing the list?",
+    why: ["This is the only moment when no other list has influenced her.", "Her own ideas are safe on paper, so a long list can only add to them.", "She has a wide choice, and her reasons turn a feeling into a direction.", "The AI now knows what she liked and why, so these land closer to her taste."],
+  },
+  "creative-3": {
+    title: "How to turn one source into many pieces",
+    idea: ["Repurposing means making several new pieces from one source, such as a talk. The first step is often a transcript: the talk written out as text. Software usually makes it, and it often gets names and unusual words wrong.", "Order matters because every piece is copied from the same source. One wrong name in the transcript becomes a wrong name on the label, in the quiz and on the calendar. Fix it once, before the copying starts."],
+    parts: [["Shaping each piece", "Turns chosen material into a label, a quiz or a calendar. It needs material that has been picked."], ["Correcting the text", "Fixes names and mistakes. It needs text to correct, and it saves the most work before anything is copied."], ["Capturing the talk", "Records it and turns it into text. Until this is done, there is nothing to work from."], ["Picking the best parts", "Chooses stories and facts worth using. It needs correct text, so you don’t pick something that is wrong."]],
+    eg: ["Sharing a grandmother’s soup recipe", ["Write it down as she tells it", "Before this, it exists only in her head."], ["Correct “a cup of salt” to “a teaspoon”", "One fix now, or the same fix on every copy later."], ["Choose the steps and the story worth sharing", "You are choosing from a version you can trust."], ["Make a fridge card, a shopping list and a caption", "Each one uses different parts, so the choosing had to come first."]],
+    ask: "If there is a mistake here, how many places will it end up in?",
+    why: ["This creates the source. Every other step works on it.", "There is text to correct, and it is still in one place.", "The text is right, so anything chosen from it is safe to use.", "The best parts are chosen, and each form can take the ones that suit it."],
+  },
+  "creative-4": {
+    title: "How to share creative work with an AI",
+    idea: ["In a shared workflow, you and the AI take turns. The AI does the parts that are mostly moving, sorting and rough drafting. You do the parts that decide what the work is about and how it sounds.", "Order matters because each choice steers everything after it. If the AI drafts before you choose, it has chosen for you. If its draft is the last step, the final words are not yours."],
+    parts: [["The rough draft", "The AI writes a first version. It needs one chosen idea, or it will pick for itself."], ["The final rewrite", "Puts it in your own voice. It needs a draft to push against, and nothing should change it afterward."], ["Catching the idea", "Records your thoughts while they are fresh. Everything else is made from it."], ["The choice", "You pick one idea. It is easier once they are grouped and you can see them side by side."], ["Sorting", "The AI turns the recording into text and groups the ideas. It needs a recording."]],
+    eg: ["Making a photo print", ["Take photos on a morning walk", "The work starts with what you noticed."], ["Let software group them by place and light", "Sorting a hundred files is a chore, and no taste is needed."], ["Choose one", "This decides what the print is about, so it is yours to do."], ["Have the lab make a test print", "It is a quick, rough version of the photo you chose."], ["Adjust it by eye and approve the final print", "Yours are the last eyes on it, so the result is what you meant."]],
+    ask: "Is this step moving things along, or deciding something? And what does the decision need in front of it?",
+    why: ["It starts from Otto’s own thoughts, caught before they fade.", "There is a recording to work on, and sorting is a chore that needs no taste.", "The ideas are laid out side by side, so this is a real choice, and Otto makes it.", "The idea is already chosen, so the AI is drafting Otto’s idea and not its own.", "It comes last, so the final words are Otto’s."],
+  },
+};
 
 export function makeTracks(seed = 0) {
   let a = seed >>> 0;
@@ -328,7 +425,7 @@ export function makeTracks(seed = 0) {
       ["Build it one step at a time", "Run each step with a test entry and look at what comes out before adding the next one. If something breaks, you know where."],
     ],
     tasks: [
-      order("Build Joaquín’s automation.", ["Trigger: the form is submitted", "Clean the name and email", "Add a row to the sheet", "AI drafts a reply", "Joaquín reads it and sends"], "Start with the event, clean early, keep the person at the end.", "Saving the row before the AI step means the lead is kept even if the draft fails."),
+      order("Build Joaquín’s automation.", ["Trigger: the form is submitted", "Clean the name and email", "Add a row to the sheet", "AI drafts a reply", "Joaquín reads it and sends"], "Start with the event, clean early, keep the person at the end.", "Saving the row before the AI step means the student’s details are kept even if the draft fails."),
       sort("Sort the parts of an automation.", ["Trigger", "Step", "Result"], [["A new email arrives", 0], ["Pull the date out of the message", 1], ["An event appears in the calendar", 2], ["Every Monday at 8:00", 0]], "A trigger is what starts it. Two of these are triggers.", "An event or a time can start an automation. Naming the parts makes any tool easier to learn."),
       pick("The sheet shows blank names. What should Joaquín check first?", ["What the form step sends out, and the field’s exact name", "Whether the sheet has a nice font", "The wording of the AI reply", "His internet plan"], "Follow the data from the start.", "Blank fields often mean a field name does not match. Look at each step’s output in order."),
     ],
@@ -455,7 +552,8 @@ export function makeTracks(seed = 0) {
 ];
   return tracks.map(t => ({ ...t, lessons: t.lessons.map(l => {
     const pool = NAMES[l.id];
-    let out = pool ? swap(l, pool[0], one(pool)) : l;
+    const full = LEARN[l.id] ? { ...l, tasks: l.tasks.map(k => (k.t === "order" ? { ...k, learn: LEARN[l.id] } : k)) } : l;
+    let out = pool ? swap(full, pool[0], one(pool)) : full;
     if (l.id === "basics-3") out = swap(out, "Ellis Crane", mayor);
     return out;
   }) }));

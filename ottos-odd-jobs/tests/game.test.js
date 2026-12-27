@@ -17,7 +17,7 @@ function complete(tracks) {
       for (const k of [...l.tasks, ...l.review]) {
         assert.ok(k.q && k.h && k.w, l.id + k.q);
         if (k.t === "pick") { assert.equal(new Set(k.o).size, 4, k.q); assert.ok(G.mark(k, 0).ok); assert.ok(!G.mark(k, 1).ok); }
-        else if (k.t === "order") { assert.ok(k.s.length >= 4); assert.ok(G.mark(k, k.s.map((_, i) => i)).ok); }
+        else if (k.t === "order") { assert.ok(k.s.length >= 4); const n = k.learn; assert.ok(n && n.title && n.ask && n.idea.length, l.id + " needs a teaching page"); assert.equal(n.why.length, k.s.length, l.id); assert.equal(n.parts.length, k.s.length, l.id); assert.equal(n.eg.length, k.s.length + 1, l.id); assert.ok(G.mark(k, k.s.map((_, i) => i)).ok); }
         else if (k.t === "sort") { assert.ok(k.i.every(x => x[1] < k.b.length)); k.b.forEach((_, b) => assert.ok(k.i.some(x => x[1] === b), k.q)); }
         else { assert.ok(["multi", "build", "spot"].includes(k.t)); assert.ok(k.o.some(x => x[1]) && k.o.some(x => !x[1]), k.q); }
       }

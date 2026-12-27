@@ -11,6 +11,8 @@ https://briangooding.github.io/apps/ottos-odd-jobs/
 
 - **Each job is a short lesson, then three tasks:** build a prompt, order the steps, sort jobs, spot a made-up fact, or pick an answer
 
+- **Ordering tasks are taught first:** a page explains what each part does, shows the same idea in everyday life with a reason for every step, then asks. The answer gives the reasons too
+
 - **A fresh deal each game:** client names, amounts and sample text change when someone starts over
 
 - **Money comes from mastery:** good work gets paid, and every skill he has learned earns a little each day
@@ -59,12 +61,14 @@ Plain HTML, CSS and JavaScript with no build step, no account and no AI calls, s
 
 | File | What it holds |
 |---|---|
-| `content.js` | Every lesson, task and real job. Edit this to change what is taught |
+| `content.js` | Every lesson, task and real job, plus the teaching page for each ordering task (`LEARN`). Edit this to change what is taught |
 | `game.js` | The rules: marking, pay, mastery, repeat visits, upgrades |
 | `scene.js` | The street and Otto, drawn in SVG |
 | `app.js`, `styles.css` | The screens |
 | `sw.js` | Offline copy |
 | `fonts/` | Bungee and Atkinson Hyperlegible, with their licenses |
+
+Every change gets a new version number. Update it in `app.js`, `package.json` and `sw.js`; Settings shows it.
 
 If you add a file, add it to the list in `sw.js` too, so it is there offline.
 
