@@ -2,7 +2,7 @@ import { TRACKS, FIELD } from "./content.js";
 import * as G from "./game.js";
 import { scene, portrait } from "./scene.js";
 
-const VERSION = "1.0.4";
+const VERSION = "1.0.5";
 const KEY = "ooj-save2", OLD_KEY = "ooj-save", $ = id => document.getElementById(id), main = $("main");
 const raw = x => String(x).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 /* Lessons call him Otto; show the name the player chose. Never used on the player’s own text. */
@@ -78,7 +78,7 @@ function startJob(id) {
   }
   drawJob();
 }
-function setTask() { const k = job.tasks[job.i], n = (k.o || k.s || k.i).length; let ord = shuffle(n); if (k.t === "order" && ord.every((x, i) => x === i)) ord.reverse(); job.ord = ord; job.a = k.t === "pick" ? null : []; job.tries = 0; job.fb = null; job.out = new Set();
+function setTask() { const k = job.tasks[job.i], n = (k.o || k.s || k.i).length; let ord = k.t === "spot" ? [...Array(n).keys()] : shuffle(n); if (k.t === "order" && ord.every((x, i) => x === i)) ord.reverse(); job.ord = ord; job.a = k.t === "pick" ? null : []; job.tries = 0; job.fb = null; job.out = new Set();
   /* An ordering task is taught first on a new job. Repeat visits start with the question, because recalling is the point; the page stays one tap away. */
   job.teach = !!k.learn && job.kind === "new"; job.peek = false; }
 function drawJob(focus = true) {
