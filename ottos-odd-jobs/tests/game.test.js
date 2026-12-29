@@ -49,6 +49,10 @@ test("a failed first job pays nothing, unlocks nothing and can be redone for ful
   assert.equal(r.passed, false); assert.equal(r.total, 0); assert.equal(G.isOpen(s, G.lessonById["basics-2"]), false);
   assert.equal(G.visitKind(s, "basics-1", D), "new");
 });
+test("solving every task on the second try passes at half pay", () => {
+  const s = G.fresh(D, 0), r = G.finishJob(s, "basics-1", "new", [0.5, 0.5, 0.5], D);
+  assert.equal(r.passed, true); assert.equal(r.total, 40); assert.equal(G.level(s, "basics-1"), 1);
+});
 test("mastery needs spaced visits, and practice cannot farm it", () => {
   const s = G.fresh(D, 0); let day = D;
   G.finishJob(s, "basics-1", "new", perfect, day);
@@ -91,4 +95,11 @@ test("an edited backup is refused", () => {
   assert.equal(G.unpack({ ...file, cash: 999999 }, D), null);
   assert.equal(G.unpack(s, D), null);
   assert.equal(G.unpack(null, D), null);
+});
+test("the right answer cannot be guessed by picking the longest one", () => {
+  for (let seed = 0; seed <= 1500; seed++) {
+    const ks = makeTracks(seed).flatMap(t => t.lessons.flatMap(l => [...l.tasks, ...l.review])).filter(k => k.t === "pick");
+    const long = ks.filter(k => k.o.slice(1).every(x => x.length <= k.o[0].length));
+    assert.ok(long.length / ks.length <= 0.3, "seed " + seed);
+  }
 });

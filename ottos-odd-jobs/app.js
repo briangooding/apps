@@ -2,7 +2,7 @@ import { TRACKS, FIELD } from "./content.js";
 import * as G from "./game.js";
 import { scene, portrait } from "./scene.js";
 
-const VERSION = "1.0.3";
+const VERSION = "1.0.4";
 const KEY = "ooj-save2", OLD_KEY = "ooj-save", $ = id => document.getElementById(id), main = $("main");
 const raw = x => String(x).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 /* Lessons call him Otto; show the name the player chose. Never used on the player’s own text. */
@@ -78,7 +78,7 @@ function startJob(id) {
   }
   drawJob();
 }
-function setTask() { const k = job.tasks[job.i], n = (k.o || k.s || k.i).length; let ord = k.t === "sort" ? [...Array(n).keys()] : shuffle(n); if (k.t === "order" && ord.every((x, i) => x === i)) ord.reverse(); if (k.t === "spot") ord = [...Array(n).keys()]; job.ord = ord; job.a = k.t === "pick" ? null : []; job.tries = 0; job.fb = null; job.out = new Set();
+function setTask() { const k = job.tasks[job.i], n = (k.o || k.s || k.i).length; let ord = shuffle(n); if (k.t === "order" && ord.every((x, i) => x === i)) ord.reverse(); job.ord = ord; job.a = k.t === "pick" ? null : []; job.tries = 0; job.fb = null; job.out = new Set();
   /* An ordering task is taught first on a new job. Repeat visits start with the question, because recalling is the point; the page stays one tap away. */
   job.teach = !!k.learn && job.kind === "new"; job.peek = false; }
 function drawJob(focus = true) {
@@ -112,7 +112,7 @@ function taskView() {
 }
 function feedback(k) {
   const f = job.fb; if (!f) return "";
-  if (!f.end) return `<div class="fb oops"><b>Not yet. One more try.</b><p>${k.t === "pick" ? "" : `${f.off} ${f.off === 1 ? "is" : "are"} off. `}${esc(k.h)}</p></div>`;
+  if (!f.end) return `<div class="fb oops"><b>Not yet. One more try.</b><p>${job.kind === "practice" ? "" : "A second-try answer earns half. "}${k.t === "pick" ? "" : `${f.off} ${f.off === 1 ? "is" : "are"} off. `}${esc(k.h)}</p></div>`;
   return `<div class="fb ${f.ok ? "good" : "oops"}"><b>${f.ok ? (job.tries === 1 ? "Right first time." : "Got it on the second try.") : "Here is the right answer."}</b><p>${esc(k.w)}</p></div>`;
 }
 const ready = k => (k.t === "pick" ? job.a !== null : k.t === "order" ? job.a.length === k.s.length : k.t === "sort" ? k.i.every((_, i) => job.a[i] !== undefined) : job.a.some(Boolean));
@@ -130,7 +130,7 @@ const orderView = (k, end) => (end ? `<ol class="orderlist answer">${whyList(k.s
   <p class="mute">Tap the steps in order. Tap a placed step to take it back.</p>
   <ol class="orderlist">${k.s.map((_, n) => { const i = job.a[n]; return i === undefined ? `<li class="empty">${n === job.a.length ? "Next step goes here" : ""}</li>` : `<li><button class="opt on" data-unorder="${n}">${esc(k.s[i])}</button></li>`; }).join("")}</ol>
   <div class="opts">${job.ord.filter(i => !job.a.includes(i)).map(i => `<button class="opt" data-order="${i}">${esc(k.s[i])}</button>`).join("")}</div>`);
-const sortView = (k, end) => `<div class="sorts">${job.ord.map(i => { const [x, r] = k.i[i]; return `<div class="sort" role="group" aria-label="${esc(x)}"><p>${esc(x)}</p><div class="bins">${k.b.map((b, n) => `<button class="bin ${state(job.a[i] === n, r === n, end)}" data-sort="${i}:${n}" aria-pressed="${job.a[i] === n}"${end ? " disabled" : ""}>${esc(b)}</button>`).join("")}</div></div>`; }).join("")}</div>`;
+const sortView = (k, end) => `<div class="sorts">${job.ord.map(i => { const [x, r] = k.i[i]; return `<div class="sort" role="group" aria-label="${esc(x)}"><p>${esc(x)}</p><div class="bins">${k.b.map((b, n) => `<button class="bin ${state(job.a[i] === n, r === n, end)}" data-sort="${i}:${n}" aria-pressed="${job.a[i] === n}"${end ? " disabled" : ""}>${esc(b)}</button>`).join("")}</div>${end ? `<p class="res ${job.a[i] === r ? "good" : "oops"}">${job.a[i] === r ? "Correct" : `Wrong. It belongs in “${esc(k.b[r])}”`}</p>` : ""}</div>`; }).join("")}</div>`;
 
 /* Redraws in place and puts the keyboard focus back on the same control. */
 function redraw(sel) { const y = scrollY; drawJob(false); scrollTo(0, y); const el = sel && main.querySelector(sel); if (el && !el.disabled) el.focus({ preventScroll: true }); }
@@ -167,7 +167,7 @@ function invoice() {
   <section class="invoice"><h2>${esc(l.title)}</h2><p class="mute">For ${esc(l.client)}</p><dl>
   ${job.scores.map((x, i) => line(`Task ${i + 1}`, x === 1 ? "Right first time" : x ? "Second try" : "Answer shown")).join("")}
   ${r.total ? line("The work", usd(r.work)) + (r.perfect ? line("No mistakes bonus", usd(r.perfect)) : "") + (r.place ? line(`${G.PREMISES[S.premises].name} bonus`, usd(r.place)) : "") + `<div class="total"><dt>Total</dt><dd>${usd(r.total)}</dd></div>` : ""}</dl></section>
-  <p>${up ? `Mastery is now ${r.after} of 4, so this skill earns ${usd(r.after * G.RATE)} a day.` : down ? `Mastery slipped to ${r.after} of 4. That happens after a gap, and tomorrow’s visit will help.` : !r.passed && job.kind === "new" ? "You need 60% to get paid. Read it again and redo the job for full pay." : ""} ${r.after ? `${who(l)} will be back ${niceDay(r.due)}.` : ""}</p>${r.after ? stars(r.after) : ""}
+  <p>${up ? `Mastery is now ${r.after} of 4, so this skill earns ${usd(r.after * G.RATE)} a day.` : down ? `Mastery slipped to ${r.after} of 4. That happens after a gap, and tomorrow’s visit will help.` : !r.passed && job.kind === "new" ? "To get paid, solve every task, or score 60%. Read it again and redo the job for full pay." : ""} ${r.after ? `${who(l)} will be back ${niceDay(r.due)}.` : ""}</p>${r.after ? stars(r.after) : ""}
   <div class="row">${!r.passed ? `<button class="btn" id="again">${job.kind === "new" ? "Read it again" : "Practice it"}</button>` : next ? `<a class="btn" href="#job/${next.id}">Next: ${esc(next.title)}</a>` : ""}<a class="btn alt" href="#shop">Back to the shop</a></div></div>`;
   if ($("again")) $("again").onclick = () => startJob(l.id);
   top();
@@ -180,9 +180,14 @@ function field(tid) {
   const old = S.field[tid] || { text: "", ticks: f.list.map(() => false), paid: 0 };
   main.innerHTML = `<div class="page work t-${tid}"><div class="jobtop"><a href="#shop">Back to the shop</a></div><p class="mute">Real job for ${esc(t.name)}</p><h1>${esc(f.title)}</h1><p>${esc(f.brief)}</p>
   <label for="ft">Your work</label><textarea id="ft" rows="9" maxlength="8000">${raw(old.text)}</textarea>
+  <p class="mute" id="draft">Your text is saved as you type. Ticks are saved and paid when you press Save my work.</p>
   <details class="fold"><summary>See a sample</summary><p class="eg">${esc(f.sample)}</p></details>
   <fieldset><legend>Check it yourself</legend><p class="mute">The game can’t read your work, so be a fair boss. Each tick pays ${usd(Math.round(G.FIELD_PAY * (1 + S.premises * 0.1) / 4))}.</p>${f.list.map((x, i) => `<label class="tick"><input type="checkbox" data-i="${i}"${old.ticks[i] ? " checked" : ""}><span>${esc(x)}</span></label>`).join("")}</fieldset>
   <div class="row"><button class="btn" id="fdone">Save my work</button><button class="btn alt" id="fcopy">Copy my work</button></div><p id="fmsg" role="status"></p></div>`;
+  $("ft").oninput = () => {
+    S.field[tid] = { ...(S.field[tid] || old), text: $("ft").value }; save();
+    if (!saveOk) $("draft").textContent = "This browser is not saving your text. Copy it before you leave.";
+  };
   $("fdone").onclick = () => {
     const text = $("ft").value.trim(), ticks = [...main.querySelectorAll("[data-i]")].map(x => x.checked);
     if (text.length < 40 && ticks.some(Boolean)) { $("fmsg").textContent = "Write at least a few lines above, then tick what you did."; return; }

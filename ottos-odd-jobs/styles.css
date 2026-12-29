@@ -96,6 +96,7 @@ progress::-webkit-progress-bar{background:var(--tint)}progress::-webkit-progress
 .parts{list-style:none;margin:18px 0;padding:0}.parts li{margin-bottom:20px}.parts p{margin:2px 0 0}
 .orderlist li:has(.why){margin-bottom:22px}.why{color:var(--why);margin:.3em 0 0}.answer b{color:var(--ans)}
 .fold h2{margin-top:32px}.fold[open]{border-bottom:2px solid var(--line);margin-bottom:22px;padding-bottom:8px}
+.sort .res{margin:8px 0 0;font-weight:700;font-size:16px}.res.good{color:var(--good)}.res.oops{color:var(--oops)}
 .sorts{margin:22px 0}.sort{padding:14px 0;border-top:2px solid var(--line)}.sort p{margin-bottom:10px}
 .bins{display:flex;flex-wrap:wrap;gap:8px}.bin{flex:1 1 120px;font:inherit;font-size:16px;min-height:46px;padding:8px 10px;border:2px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);cursor:pointer}.bin:disabled{cursor:default}.bin:disabled:not(.right):not(.wrong){color:var(--mute)}
 .fb{border-radius:8px;padding:14px 18px;margin:0 0 22px;scroll-margin-bottom:90px}.fb p{margin:4px 0 0}.fb.good{background:var(--good-bg);color:var(--good)}.fb.oops{background:var(--oops-bg);color:var(--oops)}

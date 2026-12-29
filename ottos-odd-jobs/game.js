@@ -103,7 +103,7 @@ export function pickTasks(lesson, kind, rnd = Math.random) {
 export function finishJob(s, id, kind, scores, today) {
   const l = lessonFor(s, id), score = scores.reduce((a, b) => a + b, 0) / scores.length;
   const r = s.lessons[id] || (s.lessons[id] = { level: 0, due: today, plays: 0, right: 0, asked: 0 });
-  const before = r.level, passed = score >= PASS;
+  const before = r.level, passed = score >= PASS || scores.every(x => x > 0);
   r.plays++; r.asked += scores.length; r.right += scores.filter(x => x === 1).length;
   if (kind === "new" && passed) r.level = 1;
   if (kind === "repeat") r.level = passed ? Math.min(MAX_LEVEL, r.level + 1) : Math.max(1, r.level - 1);
