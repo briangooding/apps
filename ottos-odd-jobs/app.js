@@ -2,7 +2,7 @@ import { TRACKS, FIELD } from "./content.js";
 import * as G from "./game.js";
 import { scene, portrait } from "./scene.js";
 
-const VERSION = "1.0.5";
+const VERSION = "1.0.6";
 const KEY = "ooj-save2", OLD_KEY = "ooj-save", $ = id => document.getElementById(id), main = $("main");
 const raw = x => String(x).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 /* Lessons call him Otto; show the name the player chose. Never used on the player’s own text. */
@@ -104,7 +104,7 @@ const learnView = k => `<p class="mute">Before task ${job.i + 1} of ${job.tasks.
 function taskView() {
   const k = job.tasks[job.i], end = job.fb && job.fb.end;
   if (job.teach) return learnView(k);
-  return `<p class="mute">Task ${job.i + 1} of ${job.tasks.length}${job.kind === "practice" ? ". Practice, unpaid" : ""}</p><h1>${esc(k.q)}</h1>${k.ctx ? `<p class="eg">${esc(k.ctx)}</p>` : ""}
+  return `<p class="mute">Task ${job.i + 1} of ${job.tasks.length}${job.kind === "practice" ? ". Practice, unpaid" : ""}</p>${job.i === 0 && job.kind !== "practice" ? `<p class="note">To get paid, solve every task within two tries, or score 60%. A second-try answer counts half.</p>` : ""}<h1>${esc(k.q)}</h1>${k.ctx ? `<p class="eg">${esc(k.ctx)}</p>` : ""}
   ${k.learn ? `<details class="fold" id="peek"${job.peek ? " open" : ""}><summary>${job.kind === "new" ? "Read the explanation again" : "Need a reminder? Read the explanation"}</summary>${learnBody(k.learn)}</details>` : ""}
   ${{ pick: pickView, multi: multiView, build: multiView, spot: multiView, order: orderView, sort: sortView }[k.t](k, end)}
   <div id="fb">${feedback(k)}</div>
@@ -118,13 +118,13 @@ function feedback(k) {
 const ready = k => (k.t === "pick" ? job.a !== null : k.t === "order" ? job.a.length === k.s.length : k.t === "sort" ? k.i.every((_, i) => job.a[i] !== undefined) : job.a.some(Boolean));
 const state = (on, right, end) => (end ? (right ? "right" : on ? "wrong" : "") : on ? "on" : "");
 const tag = (on, right, end) => (!end ? "" : right ? `<em>${on ? "Correct" : "Belongs here"}</em>` : on ? "<em>Doesn’t belong</em>" : "");
-const pickView = (k, end) => `<div class="opts" role="group" aria-label="Answers">${job.ord.map(i => `<button class="opt ${state(job.a === i, i === 0, end)}" data-pick="${i}" aria-pressed="${job.a === i}"${end || job.out.has(i) ? " disabled" : ""}>${esc(k.o[i])}${end && i === 0 ? "<em>Correct</em>" : ""}</button>`).join("")}</div>`;
+const pickView = (k, end) => `<div class="opts" role="group" aria-label="Answers">${job.ord.map(i => `<button class="opt ${state(job.a === i, i === 0, end)}" data-pick="${i}" aria-pressed="${job.a === i}"${end || job.out.has(i) ? " disabled" : ""}>${esc(k.o[i])}${!end ? "" : i === 0 ? "<em>Correct</em>" : job.a === i ? "<em>Your answer. Not right</em>" : ""}</button>`).join("")}</div>`;
 function multiView(k, end) {
   const chosen = job.ord.filter(i => job.a[i]).sort((x, y) => x - y);
   const label = k.t === "spot" ? ["Correct", "This one is a problem", "This line is fine"] : null;
   return `<div class="opts ${k.t === "spot" ? "paper" : ""}" role="group" aria-label="Choices">${job.ord.map(i => { const on = !!job.a[i], r = k.o[i][1];
     return `<button class="opt check ${state(on, r, end)}" data-multi="${i}" aria-pressed="${on}"${end ? " disabled" : ""}>${esc(k.o[i][0])}${!end ? "" : label ? (r ? `<em>${on ? label[0] : label[1]}</em>` : on ? `<em>${label[2]}</em>` : "") : tag(on, r, end)}</button>`; }).join("")}</div>
-  ${k.t === "build" ? `<div class="prompt" aria-live="polite"><b>Your prompt</b><p>${chosen.length ? chosen.map(i => esc(k.o[i][0])).join("<br>") : "Choose lines to build it."}</p></div>` : ""}`;
+  ${k.t === "build" ? `<div class="prompt"><b>Your prompt</b><p>${chosen.length ? chosen.map(i => esc(k.o[i][0])).join("<br>") : "Choose lines to build it."}</p></div>` : ""}`;
 }
 const orderView = (k, end) => (end ? `<ol class="orderlist answer">${whyList(k.s.map((x, i) => [x, k.learn.why[i]]))}</ol>` : `
   <p class="mute">Tap the steps in order. Tap a placed step to take it back.</p>
@@ -151,10 +151,10 @@ main.addEventListener("click", e => {
   else if (d.act === "check") check();
   else if (d.act === "next") { if (++job.i < job.tasks.length) { setTask(); drawJob(); } else { job.res = G.finishJob(S, job.id, job.kind, job.scores, today()); job.stage = "done"; save(); invoice(); } }
   else if (d.pick) { touch(); job.a = +d.pick; redraw(`[data-pick="${d.pick}"]`); }
-  else if (d.multi) { touch(); job.a[+d.multi] = !job.a[+d.multi]; redraw(`[data-multi="${d.multi}"]`); }
+  else if (d.multi) { touch(); job.a[+d.multi] = !job.a[+d.multi]; redraw(`[data-multi="${d.multi}"]`); const k = job.tasks[job.i]; if (k.t === "build") say(`${job.a[+d.multi] ? "Added to" : "Removed from"} your prompt: ${b.textContent}`); }
   else if (d.sort) { touch(); const [i, n] = d.sort.split(":"); job.a[+i] = +n; redraw(`[data-sort="${d.sort}"]`); }
-  else if (d.order) { touch(); job.a.push(+d.order); redraw('[data-order],[data-act="check"]'); }
-  else if (d.unorder) { touch(); job.a.splice(+d.unorder, 1); redraw("[data-order]"); }
+  else if (d.order) { touch(); job.a.push(+d.order); redraw('[data-order],[data-act="check"]'); say(`Step ${job.a.length} placed: ${b.textContent}`); }
+  else if (d.unorder) { touch(); job.a.splice(+d.unorder, 1); redraw("[data-order]"); say(`Removed: ${b.textContent}`); }
 });
 
 main.addEventListener("toggle", e => { if (job && e.target.id === "peek") job.peek = e.target.open; }, true);
@@ -163,12 +163,12 @@ function invoice() {
   const r = job.res, l = job.lesson, up = r.after > r.before, down = r.after < r.before;
   const next = G.dueLessons(S, today())[0] || G.LESSONS.find(x => x.track === l.track && !G.level(S, x.id) && G.isOpen(S, x)) || G.nextLesson(S);
   const line = (a, b) => `<div><dt>${a}</dt><dd>${b}</dd></div>`;
-  main.innerHTML = `<div class="page work"><div class="paid">${portrait(r.passed ? "happy" : "oops")}<h1>${!r.passed ? (job.kind === "practice" ? "Worth another look" : "The client wants it redone") : r.total ? `${usd(r.total)} in the cash box` : "Good practice"}</h1></div>
+  main.innerHTML = `<div class="page work"><div class="paid">${portrait(r.passed ? "happy" : "oops")}<h1>${!r.passed ? ({ new: "The client wants it redone", repeat: "No pay this visit", practice: "Worth another look" }[job.kind]) : r.total ? `${usd(r.total)} in the cash box` : "Good practice"}</h1></div>
   <section class="invoice"><h2>${esc(l.title)}</h2><p class="mute">For ${esc(l.client)}</p><dl>
   ${job.scores.map((x, i) => line(`Task ${i + 1}`, x === 1 ? "Right first time" : x ? "Second try" : "Answer shown")).join("")}
   ${r.total ? line("The work", usd(r.work)) + (r.perfect ? line("No mistakes bonus", usd(r.perfect)) : "") + (r.place ? line(`${G.PREMISES[S.premises].name} bonus`, usd(r.place)) : "") + `<div class="total"><dt>Total</dt><dd>${usd(r.total)}</dd></div>` : ""}</dl></section>
-  <p>${up ? `Mastery is now ${r.after} of 4, so this skill earns ${usd(r.after * G.RATE)} a day.` : down ? `Mastery slipped to ${r.after} of 4. That happens after a gap, and tomorrow’s visit will help.` : !r.passed && job.kind === "new" ? "To get paid, solve every task, or score 60%. Read it again and redo the job for full pay." : ""} ${r.after ? `${who(l)} will be back ${niceDay(r.due)}.` : ""}</p>${r.after ? stars(r.after) : ""}
-  <div class="row">${!r.passed ? `<button class="btn" id="again">${job.kind === "new" ? "Read it again" : "Practice it"}</button>` : next ? `<a class="btn" href="#job/${next.id}">Next: ${esc(next.title)}</a>` : ""}<a class="btn alt" href="#shop">Back to the shop</a></div></div>`;
+  <p>${up ? `Mastery is now ${r.after} of 4, so this skill earns ${usd(r.after * G.RATE)} a day.` : down ? `Mastery slipped to ${r.after} of 4. That happens after a gap, and tomorrow’s visit will help.` : !r.passed && job.kind === "new" ? "To get paid, solve every task, or score 60%. Read it again and redo the job for full pay." : !r.passed && job.kind === "repeat" ? "You can practice now, but practice is unpaid." : ""} ${r.after ? `${who(l)} will be back ${niceDay(r.due)}.` : ""}</p>${r.after ? stars(r.after) : ""}
+  <div class="row">${!r.passed ? `<button class="btn" id="again">${job.kind === "new" ? "Read it again" : "Practice it (unpaid)"}</button>` : next ? `<a class="btn" href="#job/${next.id}">Next: ${esc(next.title)}</a>` : ""}<a class="btn alt" href="#shop">Back to the shop</a></div></div>`;
   if ($("again")) $("again").onclick = () => startJob(l.id);
   top();
 }

@@ -31,7 +31,7 @@ https://briangooding.github.io/apps/ottos-odd-jobs/
 
 2. Do one job at a time. A wrong answer gets a hint and a second try at half pay.
 
-3. Solve every task, or score 60% or more, to get paid. Otherwise redo the job for full pay.
+3. Solve every task, or score 60% or more, to get paid. A failed first job can be redone for full pay. A failed repeat visit pays nothing, and the client returns the next day.
 
 4. Come back when the shop says a client is waiting. Only repeat visits raise mastery, so extra practice is unpaid.
 

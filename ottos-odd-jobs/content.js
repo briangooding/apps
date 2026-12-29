@@ -273,7 +273,7 @@ export function makeTracks(seed = 0) {
     tasks: [
       pick("What should Theo add to the prompt so the next card sounds like the shop’s own?", ["Two or three real cards from the shop", "The word “stylish” five times", "A list of ad phrases Theo dislikes", "A longer history of the shop and how it started"], "Which one shows the pattern directly?", "Real samples carry mood, length and rhythm that are hard to put into rules.", `Theo typed: “Write a card for a ${genre} record. Keep my style.”\nThe AI wrote: “Get ready to groove with this unforgettable classic! A must-have for every collection!”\nA real card from the shop reads: “${jazz}”`),
       multi("Which samples should go in the prompt? Choose all.", [[`Jazz record: “${jazz}”`, true], [`Punk record: “${punk}”`, true], [`Folk record, year unknown: “${folk}”`, true], ["Another shop’s ad: “RARE FIND! Own this classic today!”", false], ["The jazz card again, pasted two more times", false]], "You want different records written the same way.", "Different records show how far the pattern stretches. The shared layout, mood then odd detail, shows what must stay fixed.", "Theo wants the samples to teach one layout (mood first, then one odd detail) without making the AI think every record is jazz."),
-      order("Put Theo’s few-shot prompt in a sensible order.", ["Say the job: write a shelf card in my style", "Paste three sample cards, labeled as examples", `Describe the new record: ${year} ${genre}, ${detail}`, "Ask for one card in the same layout"], "Start with the job, end with the request.", "The job frames the samples, and the samples frame the new record. Ending with the request keeps it clear what to do now.", `A ${year} ${genre} record just came in, and Theo noticed ${detail}. Theo is writing one prompt that includes sample cards.`),
+      order("Put Theo’s few-shot prompt in the order the explanation uses.", ["Say the job: write a shelf card in my style", "Paste three sample cards, labeled as examples", `Describe the new record: ${year} ${genre}, ${detail}`, "Ask for one card in the same layout"], "Start with the job, end with the request.", "The job frames the samples, and the samples frame the new record. Ending with the request keeps it clear what to do now.", `A ${year} ${genre} record just came in, and Theo noticed ${detail}. Theo is writing one prompt that includes sample cards.`),
     ],
     review: [
       pick("What will the new cards probably look like?", ["Two short sentences, like the samples", "A full paragraph, because more detail adds value", "A single word", "A different length every time"], "Examples teach more than you say out loud.", "Length and shape are copied too. Check your samples for habits you do not want repeated.", `Theo pasted three sample cards. Each one is two short sentences, such as “${jazz}” The prompt says nothing about length.`),
@@ -300,7 +300,7 @@ export function makeTracks(seed = 0) {
   },
   {
     id: "prompts-4", title: "Test it, then trust it", pay: 130,
-    client: "Mr. Osei, tutoring center", ask: `My feedback prompt worked great on one essay. Then it told a ${age}-year-old his thesis lacked nuance.`,
+    client: "Mr. Osei, tutoring center", ask: `My feedback prompt worked great on one essay. Then it told ${age === "eight" ? "an" : "a"} ${age}-year-old his thesis lacked nuance.`,
     read: [
       ["One good answer proves little", "Try your prompt on a small set of real cases, including awkward ones. This is called an eval. Ten cases will teach you more than one lucky reply."],
       ["Decide what “good” means first", "Write a short checklist before you look at the results. Then you judge every reply the same way.", "Names one strength. Gives one next step. Uses words the student knows."],
@@ -503,7 +503,7 @@ export function makeTracks(seed = 0) {
     ],
     tasks: [
       pick("Which request gives Marcus the most useful feedback?", ["“Quote the three weakest lines and say what goes wrong”", "“Do you like my play?”", "“Is this scene any good? Please be completely honest with me!”", "“Tell me about this scene”"], "Which one can’t be answered with a compliment?", "It has to point at exact lines, so you can judge whether you agree."),
-      sort("Match the helper to the need.", ["Critic", "Interviewer", "Rehearsal partner"], [["“Find where the scene drags”", 0], ["“Ask me questions until the ending is clear”", 1], ["“Play the producer who says no”", 2], ["“Which joke would you cut?”", 0]], "One finds faults, one asks, one plays a part.", "Changing the role changes what comes back, with the same tool."),
+      sort("Match the helper to the need.", ["Critic", "Interviewer", "Rehearsal partner"], [["“Find where the scene drags”", 0], ["“Ask me questions until the ending is clear”", 1], ["“Play the producer who says no”", 2], ["“Tell me which joke falls flat”", 0]], "One finds faults, one asks, one plays a part.", "Changing the role changes what comes back, with the same tool."),
       pick("The AI critic says the ending is too sad. Marcus wants it sad. What should he do?", ["Keep it, and note the reaction as information", "Change it, since the critic has no stake and knows better", "Ask until it agrees with him", "Stop asking for feedback"], "Who decides what the play is for?", "Feedback tells you how something lands. What to do about it stays with the author."),
     ],
     review: [
@@ -521,7 +521,7 @@ export function makeTracks(seed = 0) {
     ],
     tasks: [
       order("Turn Bea’s talk into more.", ["Record the talk and get a transcript", "Fix wrong names in the transcript", "Pull out the best stories and facts", "Shape each one for its own form"], "Correct the source before you copy it many times.", "An error in the source lands in every piece, so fix it once at the start."),
-      sort("Match each form to what it does best.", ["Jar label", "Kids’ quiz", "Calendar"], [["One short line that sells the taste", 0], ["“How many eyes does a bee have?”", 1], ["Plant clover in March", 2], ["Clover honey, picked in June", 0]], "What is each form for?", "Each form asks for different material. That is why shortening alone falls flat."),
+      sort("Match each form to what it does best.", ["Jar label", "Kids’ quiz", "Calendar"], [["One short line that sells the taste", 0], ["“How many eyes does a bee have?”", 1], ["Plant clover in March", 2], ["“Clover honey. Raw and local”", 0]], "What is each form for?", "Each form asks for different material. That is why shortening alone falls flat."),
       pick("Which is a true crossing, not just a shorter copy?", ["Turn the sounds in the talk into a color palette", `Cut the talk down to ${words} words`, "Fix the grammar and tidy up every sentence in the talk", "Translate the title"], "Which one moves to a different sense?", "Moving from sound to color forces new choices, and new choices lead to new work."),
     ],
     review: [
